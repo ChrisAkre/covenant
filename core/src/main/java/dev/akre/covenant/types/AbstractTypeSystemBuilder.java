@@ -179,6 +179,18 @@ public abstract class AbstractTypeSystemBuilder<B extends AbstractTypeSystemBuil
         return supportsNumericBounds();
     }
 
+    @Override
+    public B asInteger() {
+        NominalDef updated = updateNominalDef(
+                this,
+                requireLastType("asInteger()", NominalDef.class),
+                null,
+                dev.akre.covenant.api.TypeAttribute.INTEGER_SEMANTICS);
+        types.put(updated.name(), updated);
+        lastType = updated;
+        return self();
+    }
+
     public B asString() {
         return supportsTextualBounds();
     }
