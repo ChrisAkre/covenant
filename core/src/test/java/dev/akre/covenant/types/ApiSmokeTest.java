@@ -84,9 +84,8 @@ public class ApiSmokeTest {
         Type notNull = nullType.negate();
         assertEquals("~Null", notNull.repr());
 
-        // Complex
+        // Complex: Int and String are both disjoint from Null, so ~Null simplifies away
         Type complex = stringType.union(intType).intersect(notNull);
-        // The normalizer distributes the intersection: Int & ~Null | String & ~Null
-        assertEquals("Int & ~Null | String & ~Null", complex.repr());
+        assertEquals("Int | String", complex.repr());
     }
 }
