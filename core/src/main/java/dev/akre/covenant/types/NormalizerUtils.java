@@ -15,7 +15,8 @@ public class NormalizerUtils {
                         resolveComplementBounds(
                                 (t1, t2) -> t1.satisfiesOther(system, t2),
                                 flattenIntersections(system, (t1, t2) -> t1.prune(system, t2)),
-                                (t1, t2) -> t1.graft(system, t2)),
+                                (t1, t2) -> t1.graft(system, t2),
+                                (pos, neg) -> isDisjoint(system, pos, neg.inner()) ? Set.of(pos) : null),
                         system.bottomDef(),
                         system.topDef()),
                 system.bottomDef(),
@@ -43,7 +44,8 @@ public class NormalizerUtils {
                         resolveComplementBounds(
                                 (t1, t2) -> isSatisfiedByOther(system, t1, t2),
                                 flattenUnions(system, (t1, t2) -> t1.graft(system, t2)),
-                                (t1, t2) -> t1.prune(system, t2)),
+                                (t1, t2) -> t1.prune(system, t2),
+                                (pos, neg) -> isDisjoint(system, pos, neg.inner()) ? Set.of(neg) : null),
                         system.topDef(),
                         system.bottomDef()),
                 system.topDef(),
@@ -62,6 +64,14 @@ public class NormalizerUtils {
             BiPredicate<TypeDef, TypeDef> subsumptionCheck,
             BiFunction<TypeDef, TypeDef, Collection<TypeDef>> operator,
             BiFunction<TypeDef, TypeDef, Collection<TypeDef>> inverseOperator) {
+        return resolveComplementBounds(subsumptionCheck, operator, inverseOperator, (pos, neg) -> null);
+    }
+
+    public static BiFunction<TypeDef, TypeDef, Collection<TypeDef>> resolveComplementBounds(
+            BiPredicate<TypeDef, TypeDef> subsumptionCheck,
+            BiFunction<TypeDef, TypeDef, Collection<TypeDef>> operator,
+            BiFunction<TypeDef, TypeDef, Collection<TypeDef>> inverseOperator,
+            BiFunction<TypeDef, NegationType, Collection<TypeDef>> complementReducer) {
         return (self, other) -> {
             if (self instanceof NegationType(TypeDef inner) && other instanceof NegationType(TypeDef otherInner)) {
                 return subsumptionCheck.test(inner, otherInner)
@@ -73,10 +83,10 @@ public class NormalizerUtils {
                                                 .<TypeDef>map(NegationType::new)
                                                 .collect(Collectors.toSet()))
                                         .orElse(null);
-            } else if (self instanceof NegationType(TypeDef inner)) {
-                return subsumptionCheck.test(other, inner) ? Set.of() : null;
-            } else if (other instanceof NegationType(TypeDef otherInner)) {
-                return subsumptionCheck.test(self, otherInner) ? Set.of() : null;
+            } else if (self instanceof NegationType neg) {
+                return subsumptionCheck.test(other, neg.inner()) ? Set.of() : complementReducer.apply(other, neg);
+            } else if (other instanceof NegationType neg) {
+                return subsumptionCheck.test(self, neg.inner()) ? Set.of() : complementReducer.apply(self, neg);
             } else if (subsumptionCheck.test(self, other)) {
                 return Set.of(self);
             } else if (subsumptionCheck.test(other, self)) {
@@ -85,6 +95,23 @@ public class NormalizerUtils {
                 return operator.apply(self, other);
             }
         };
+    }
+
+    private static boolean isDisjoint(AbstractTypeSystem system, TypeDef a, TypeDef b) {
+        if (a instanceof IntersectionType(Set<TypeDef> members)) {
+            return members.stream().anyMatch(m -> isDisjoint(system, m, b));
+        }
+        if (b instanceof IntersectionType(Set<TypeDef> members)) {
+            return members.stream().anyMatch(m -> isDisjoint(system, a, m));
+        }
+        if (a instanceof ContainerDef || b instanceof ContainerDef) {
+            return false;
+        }
+        Collection<TypeDef> res = a.prune(system, b);
+        if (res == null) {
+            res = b.prune(system, a);
+        }
+        return res != null && (res.isEmpty() || (res.size() == 1 && res.contains(system.bottomDef())));
     }
 
     public static boolean isSatisfiedByOther(AbstractTypeSystem system, TypeDef self, TypeDef other) {
