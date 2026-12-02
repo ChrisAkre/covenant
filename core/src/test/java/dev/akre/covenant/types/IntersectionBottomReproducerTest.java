@@ -2,7 +2,7 @@ package dev.akre.covenant.types;
 
 import org.junit.jupiter.api.Test;
 
-public class IntersectionBottomReproducer {
+public class IntersectionBottomReproducerTest {
     public static final TestTypeSystem SYSTEM = TestTypeSystem.of(JsonTypeSystem.INSTANCE);
 
     @Test
