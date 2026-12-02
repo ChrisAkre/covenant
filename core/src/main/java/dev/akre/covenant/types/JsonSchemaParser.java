@@ -89,7 +89,7 @@ public class JsonSchemaParser {
         }
 
         if (schema.has("oneOf")) {
-            return system.union(schema.get("anyOf").valueStream().map(this::parse).toArray(Type[]::new));
+            return system.union(schema.get("oneOf").valueStream().map(this::parse).toArray(Type[]::new));
         }
 
         if (schema.has("not")) {

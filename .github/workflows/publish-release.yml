@@ -65,7 +65,7 @@ jobs:
             -Dusername=ignored \
             -Dpassword=${{ secrets.RELEASE_TOKEN }} \
             -DscmCommentPrefix="[skip ci] [maven-release-plugin] " \
-            -Dgpg.passphrase="${GPG_PASSPHRASE}" || true
+            -Dgpg.passphrase="${GPG_PASSPHRASE}"
           
           cd target/checkout/core/tmp-test-fixtures-deploy
           mvn --batch-mode clean deploy \
@@ -84,7 +84,7 @@ jobs:
         run: |
           git fetch origin main:main develop:develop
           git checkout develop
-          git merge origin/main --ff-only
+          git merge origin/main --no-edit
           git push origin develop
         env:
           GITHUB_TOKEN: ${{ secrets.RELEASE_TOKEN }}
