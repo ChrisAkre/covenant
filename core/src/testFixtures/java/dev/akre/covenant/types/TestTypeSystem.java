@@ -39,6 +39,7 @@ public class TestTypeSystem implements AbstractTypeSystem {
     private final TypeDef top;
     private final TypeDef bottom;
     private final TypeDef nil;
+    private final Map<String, Set<NominalDef>> concreteDescendantsByAbstract;
 
     protected TestTypeSystem(AbstractTypeSystem other) {
         this(other.typesDef(), other.parser());
@@ -50,6 +51,13 @@ public class TestTypeSystem implements AbstractTypeSystem {
         this.top = types.values().stream().filter(TopType.class::isInstance).findFirst().orElseThrow();
         this.bottom = types.values().stream().filter(BottomType.class::isInstance).findFirst().orElseThrow();
         this.nil = types.values().stream().filter(t -> t.attributes().contains(dev.akre.covenant.api.TypeAttribute.NULL_SEMANTICS)).findFirst().orElse(null);
+        this.concreteDescendantsByAbstract = AbstractTypeSystem.computeConcreteDescendantsMap(this.types);
+    }
+
+    @Override
+    public Set<NominalDef> concreteDescendants(NominalDef nominal) {
+        Set<NominalDef> cached = concreteDescendantsByAbstract.get(nominal.name());
+        return cached != null ? cached : AbstractTypeSystem.super.concreteDescendants(nominal);
     }
 
     @Override

@@ -6,13 +6,15 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 public record TypeSystemImpl(
         Map<String, TypeDef> typesDef,
         TypeParser parser,
         TypeDef topDef,
         TypeDef bottomDef,
-        TypeDef nilDef)
+        TypeDef nilDef,
+        Map<String, Set<NominalDef>> concreteDescendantsByAbstract)
         implements AbstractTypeSystem {
 
     public TypeSystemImpl {
@@ -35,10 +37,28 @@ public record TypeSystemImpl(
                     .findFirst()
                     .orElse(null);
         }
+        if (concreteDescendantsByAbstract == null) {
+            concreteDescendantsByAbstract = AbstractTypeSystem.computeConcreteDescendantsMap(typesDef);
+        }
+    }
+
+    public TypeSystemImpl(
+            Map<String, TypeDef> typesDef,
+            TypeParser parser,
+            TypeDef topDef,
+            TypeDef bottomDef,
+            TypeDef nilDef) {
+        this(typesDef, parser, topDef, bottomDef, nilDef, null);
     }
 
     public TypeSystemImpl(Map<String, TypeDef> types, TypeParser parser) {
-        this(types, parser, null, null, null);
+        this(types, parser, null, null, null, null);
+    }
+
+    @Override
+    public Set<NominalDef> concreteDescendants(NominalDef nominal) {
+        Set<NominalDef> cached = concreteDescendantsByAbstract.get(nominal.name());
+        return cached != null ? cached : AbstractTypeSystem.super.concreteDescendants(nominal);
     }
 
     @Override
