@@ -169,7 +169,10 @@ public abstract class AbstractTypeSystemBuilder<B extends AbstractTypeSystemBuil
                 this,
                 requireLastType("asBoolean()", NominalDef.class),
                 null,
-                dev.akre.covenant.api.TypeAttribute.BOOLEAN_SEMANTICS);
+                dev.akre.covenant.api.TypeAttribute.BOOLEAN_SEMANTICS,
+                List.of(
+                        new BooleanConstraint(ValueConstraint.Operator.EQ, true),
+                        new BooleanConstraint(ValueConstraint.Operator.EQ, false)));
         types.put(updated.name(), updated);
         lastType = updated;
         return self();
@@ -224,6 +227,29 @@ public abstract class AbstractTypeSystemBuilder<B extends AbstractTypeSystemBuil
                 throw new IllegalStateException("Type " + c + " not defined or is not a valid Atom or Template");
             }
         }
+        return self();
+    }
+
+    @Override
+    public B closedDomain(String... expressions) {
+        AtomType last = requireLastType("closedDomain()", AtomType.class);
+        if (expressions == null || expressions.length == 0) {
+            throw new IllegalArgumentException("Must provide at least one domain member for atom: " + last.name());
+        }
+        List<TypeDef> members = Arrays.stream(expressions)
+                .map(expr -> {
+                    TypeDef parsed = parser().parseDef(this, expr);
+                    if (parsed == null) {
+                        throw new IllegalArgumentException(
+                                "Failed to parse domain expression for '" + last.name() + "': " + expr);
+                    }
+                    return parsed;
+                })
+                .flatMap(TypeSystemUtils::unionStream)
+                .toList();
+        NominalDef updated = updateNominalDef(this, last, null, null, members);
+        types.put(updated.name(), updated);
+        lastType = updated;
         return self();
     }
 

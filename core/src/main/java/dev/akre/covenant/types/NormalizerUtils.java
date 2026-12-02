@@ -26,15 +26,118 @@ public class NormalizerUtils {
 
     private static Function<LinkedHashSet<TypeDef>, TypeDef> checkBoundedExhaustion(
             AbstractTypeSystem system, Function<Collection<TypeDef>, TypeDef> wrap) {
-        // TODO this needs to handle bounded universes like `Bool & true & false` and `Number & ~Int & ~Float` and
-        //  enums.
-        Set<TypeDef> invertedNominalUniverse = system.typesDef().values().stream()
-                .filter(NominalDef.class::isInstance)
-                .map(NominalDef.class::cast)
-                .filter(not(n -> n.attributes().contains(dev.akre.covenant.api.TypeAttribute.ABSTRACT)))
-                .map(NegationType::new)
-                .collect(Collectors.toSet());
-        return result -> result.containsAll(invertedNominalUniverse) ? system.bottomDef() : wrap.apply(result);
+        return result -> {
+            if (result.isEmpty() || result.contains(system.bottomDef())) {
+                return system.bottomDef();
+            }
+
+            List<NominalDef> activeNominals = collectActiveNominals(result);
+            if (activeNominals.isEmpty()) {
+                if (system.topDef() instanceof NominalDef topNominal) {
+                    Set<NominalDef> universe = system.concreteDescendants(topNominal);
+                    if (!universe.isEmpty() && allExcluded(system, universe, result, topNominal)) {
+                        return system.bottomDef();
+                    }
+                }
+                return wrap.apply(result);
+            }
+
+            for (NominalDef nominal : activeNominals) {
+                if (nominal.attributes().contains(dev.akre.covenant.api.TypeAttribute.ABSTRACT)
+                        && !(nominal instanceof BottomType)) {
+                    Set<NominalDef> descendants = system.concreteDescendants(nominal);
+                    if (!descendants.isEmpty() && allExcluded(system, descendants, result, nominal)) {
+                        return system.bottomDef();
+                    }
+                }
+
+                for (Set<TypeDef> domain : collectEffectiveDomains(system, nominal)) {
+                    List<TypeDef> survivors = domain.stream()
+                            .filter(candidate -> !isExcluded(system, candidate, result, nominal))
+                            .toList();
+                    if (survivors.isEmpty()) {
+                        return system.bottomDef();
+                    }
+                    if (survivors.size() == 1 && result.size() > 1) {
+                        TypeDef only = survivors.getFirst();
+                        if (!isImpliedBy(system, result, only)) {
+                            return system.intersectDef(wrap.apply(result), only);
+                        }
+                    }
+                }
+            }
+
+            return wrap.apply(result);
+        };
+    }
+
+    private static List<NominalDef> collectActiveNominals(Collection<TypeDef> result) {
+        List<NominalDef> nominals = new ArrayList<>();
+        for (TypeDef member : result) {
+            if (member instanceof NominalDef n) {
+                nominals.add(n);
+            } else if (member instanceof GenericTypeDef g) {
+                nominals.add(g.template());
+            }
+        }
+        return nominals;
+    }
+
+    private static List<Set<TypeDef>> collectEffectiveDomains(AbstractTypeSystem system, NominalDef nominal) {
+        List<Set<TypeDef>> domains = new ArrayList<>();
+        collectEffectiveDomains(system, nominal, new HashSet<>(), domains);
+        return domains;
+    }
+
+    private static void collectEffectiveDomains(
+            AbstractTypeSystem system, NominalDef nominal, Set<String> visited, List<Set<TypeDef>> domains) {
+        if (!visited.add(nominal.name())) {
+            return;
+        }
+        if (!nominal.domain().isEmpty()) {
+            domains.add(nominal.domain());
+        }
+        for (TypeDef parent : nominal.parents(system)) {
+            if (parent instanceof NominalDef parentNominal) {
+                collectEffectiveDomains(system, parentNominal, visited, domains);
+            }
+        }
+    }
+
+    private static boolean allExcluded(
+            AbstractTypeSystem system,
+            Collection<? extends TypeDef> candidates,
+            Collection<TypeDef> conjuncts,
+            NominalDef owner) {
+        for (TypeDef candidate : candidates) {
+            if (!isExcluded(system, candidate, conjuncts, owner)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean isExcluded(
+            AbstractTypeSystem system, TypeDef candidate, Collection<TypeDef> conjuncts, NominalDef owner) {
+        for (TypeDef conjunct : conjuncts) {
+            if (conjunct.equals(owner)) {
+                continue;
+            }
+            if (conjunct instanceof NegationType(TypeDef inner)) {
+                if (TypeSystemUtils.intersectionStream(candidate)
+                        .anyMatch(leaf -> leaf.equals(inner) || leaf.satisfiesOther(system, inner))) {
+                    return true;
+                }
+            } else if (isDisjoint(system, candidate, conjunct)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isImpliedBy(AbstractTypeSystem system, Collection<TypeDef> conjuncts, TypeDef target) {
+        return TypeSystemUtils.intersectionStream(target)
+                .allMatch(leaf -> conjuncts.stream().anyMatch(c -> c.equals(leaf) || c.satisfiesOther(system, leaf)));
     }
 
     public static Collector<TypeDef, ?, TypeDef> unionCollector(AbstractTypeSystem system) {

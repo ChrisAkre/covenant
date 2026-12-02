@@ -408,12 +408,24 @@ public class TypeSystemUtils {
             NominalDef type,
             Collection<String> parentNames,
             TypeAttribute attribute) {
+        return updateNominalDef(ignoredSystem, type, parentNames, attribute, null);
+    }
+
+    public static NominalDef updateNominalDef(
+            AbstractTypeSystem ignoredSystem,
+            NominalDef type,
+            Collection<String> parentNames,
+            TypeAttribute attribute,
+            Collection<TypeDef> domain) {
         EnumSet<TypeAttribute> newAttributes = append(type.attributes(), attribute);
         Set<String> newNames = concat(type.parentNames(), parentNames);
+        Set<TypeDef> newDomain = domain == null || domain.isEmpty()
+                ? type.domain()
+                : concat(type.domain(), domain);
         return switch (type) {
             case TopType ignored -> throw new IllegalArgumentException("cannot modify top");
             case BottomType ignored -> throw new IllegalArgumentException("cannot modify bottom");
-            case AtomType a -> new AtomType(a.name(), newNames, newAttributes);
+            case AtomType a -> new AtomType(a.name(), newNames, newAttributes, newDomain);
             case TemplateType t -> new TemplateType(t.name(), newNames, t.constructor(), newAttributes);
         };
     }

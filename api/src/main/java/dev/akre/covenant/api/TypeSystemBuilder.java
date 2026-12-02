@@ -46,6 +46,17 @@ public interface TypeSystemBuilder {
     TypeSystemBuilder satisfiedBy(String childName);
 
     /**
+     * Restricts the current atom to a closed domain of member type expressions
+     * (such as symbol literals, value constraints, or literals).
+     *
+     * @param expressions member expressions defining the exhaustive domain of this atom.
+     * @return this builder.
+     */
+    default TypeSystemBuilder closedDomain(String... expressions) {
+        return this;
+    }
+
+    /**
      * Configures the current atom with a positional parameter constructor pattern.
      */
     TypeSystemBuilder positionalPattern();

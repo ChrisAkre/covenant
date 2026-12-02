@@ -70,6 +70,54 @@ public interface AbstractTypeSystem extends TypeSystem {
     }
 
     /**
+     * Returns all concrete (non-abstract) nominal descendants of the given nominal type
+     * (or all concrete nominal types when given the universal top type).
+     */
+    default Set<NominalDef> concreteDescendants(NominalDef nominal) {
+        return typesDef().values().stream()
+                .filter(NominalDef.class::isInstance)
+                .map(NominalDef.class::cast)
+                .filter(n -> !n.attributes().contains(dev.akre.covenant.api.TypeAttribute.ABSTRACT))
+                .filter(n -> nominal instanceof TopType || n.satisfiesOther(this, nominal))
+                .collect(Collectors.toUnmodifiableSet());
+    }
+
+    static Map<String, Set<NominalDef>> computeConcreteDescendantsMap(Map<String, TypeDef> typesDef) {
+        List<NominalDef> concreteNominals = typesDef.values().stream()
+                .filter(NominalDef.class::isInstance)
+                .map(NominalDef.class::cast)
+                .filter(n -> !n.attributes().contains(dev.akre.covenant.api.TypeAttribute.ABSTRACT))
+                .toList();
+
+        Map<String, Set<NominalDef>> map = new HashMap<>();
+        for (TypeDef def : typesDef.values()) {
+            if (def instanceof NominalDef n
+                    && n.attributes().contains(dev.akre.covenant.api.TypeAttribute.ABSTRACT)
+                    && !(n instanceof BottomType)) {
+                Set<NominalDef> descendants = concreteNominals.stream()
+                        .filter(c -> n instanceof TopType || satisfiesNominal(typesDef, c, n))
+                        .collect(Collectors.toUnmodifiableSet());
+                map.put(n.name(), descendants);
+            }
+        }
+        return Collections.unmodifiableMap(map);
+    }
+
+    private static boolean satisfiesNominal(
+            Map<String, TypeDef> typesDef, NominalDef candidate, NominalDef target) {
+        if (Objects.equals(candidate.name(), target.name())) {
+            return true;
+        }
+        for (String parentName : candidate.parentNames()) {
+            if (typesDef.get(parentName) instanceof NominalDef parent
+                    && satisfiesNominal(typesDef, parent, target)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * Returns the universal top type.
      */
     TypeDef topDef();
