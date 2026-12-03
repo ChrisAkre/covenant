@@ -31,6 +31,15 @@ public interface TypeSystemBuilder {
     TypeSystemBuilder supportsNumericBounds();
 
     /**
+     * Opts the current atom into integral numeric constraint enforcement.
+     *
+     * @return this builder.
+     */
+    default TypeSystemBuilder asInteger() {
+        return this;
+    }
+
+    /**
      * Opts the current atom into textual length constraint capabilities.
      */
     TypeSystemBuilder supportsTextualBounds();

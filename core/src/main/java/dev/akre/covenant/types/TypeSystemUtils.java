@@ -20,6 +20,7 @@ public class TypeSystemUtils {
             case IntersectionType i -> i.members().stream().anyMatch(TypeSystemUtils::isPrimitive);
             case NominalDef n -> n.attributes().contains(dev.akre.covenant.api.TypeAttribute.STRING_SEMANTICS) ||
                     n.attributes().contains(dev.akre.covenant.api.TypeAttribute.NUMERIC_SEMANTICS) ||
+                    n.attributes().contains(dev.akre.covenant.api.TypeAttribute.INTEGER_SEMANTICS) ||
                     n.attributes().contains(dev.akre.covenant.api.TypeAttribute.BOOLEAN_SEMANTICS) ||
                     n.attributes().contains(dev.akre.covenant.api.TypeAttribute.NULL_SEMANTICS);
             case GenericTypeDef g -> isPrimitive(g.template());
