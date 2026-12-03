@@ -2,7 +2,7 @@ package dev.akre.covenant.jsonpath;
 
 import dev.akre.covenant.api.Type;
 import dev.akre.covenant.api.TypeParameter;
-import dev.akre.covenant.types.AbstractTypeSystem;
+import dev.akre.covenant.api.TypeSystem;
 import org.antlr.v4.runtime.BaseErrorListener;
 import org.antlr.v4.runtime.CharStreams;
 import org.antlr.v4.runtime.CommonTokenStream;
@@ -28,7 +28,7 @@ public class JsonPathCovenantChecker {
         }
     };
 
-    private final AbstractTypeSystem typeSystem;
+    private final TypeSystem typeSystem;
     private final boolean wrapDefinitePathsInNodelist;
 
     public JsonPathCovenantChecker(boolean wrapDefinitePathsInNodelist) {
@@ -70,7 +70,7 @@ public class JsonPathCovenantChecker {
             if (inferredType.isBottom()) {
                 return typeSystem.template("Nodelist").construct(List.of());
             }
-            if (!typeSystem.expression("Nodelist").isAssignableFrom(inferredType)) {
+            if (!typeSystem.template("Nodelist").isAssignableFrom(inferredType)) {
                 inferredType = typeSystem.template("Nodelist")
                         .construct(List.of(new TypeParameter.Positional(inferredType, 0, false)));
             }

@@ -1,15 +1,8 @@
 package dev.akre.covenant.example;
 
 import dev.akre.covenant.api.Type;
-import dev.akre.covenant.types.AbstractTypeSystem;
-import dev.akre.covenant.types.GenericTypeDef;
-import dev.akre.covenant.types.StringConstraint;
-import dev.akre.covenant.types.NumberConstraint;
-import dev.akre.covenant.types.BooleanConstraint;
-import dev.akre.covenant.types.TypeDef;
-import dev.akre.covenant.types.TypeDefParam;
-import dev.akre.covenant.types.UnionType;
-import dev.akre.covenant.types.ValueConstraint.Operator;
+import dev.akre.covenant.api.TypeParameter;
+import dev.akre.covenant.api.TypeSystem;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -18,11 +11,11 @@ import java.util.List;
 import java.util.Map;
 
 public class JsEvaluatorVisitor extends JSBaseVisitor<Type> {
-    private final AbstractTypeSystem system;
+    private final TypeSystem system;
     private Environment currentEnv;
     private final List<Type> reachableReturns = new ArrayList<>();
 
-    public JsEvaluatorVisitor(AbstractTypeSystem system, Environment rootEnv) {
+    public JsEvaluatorVisitor(TypeSystem system, Environment rootEnv) {
         this.system = system;
         this.currentEnv = rootEnv;
     }
@@ -31,11 +24,7 @@ public class JsEvaluatorVisitor extends JSBaseVisitor<Type> {
         if (reachableReturns.isEmpty()) {
             return system.type("Null"); // Fallback
         }
-        Type result = reachableReturns.getFirst();
-        for (int i = 1; i < reachableReturns.size(); i++) {
-            result = result.union(reachableReturns.get(i));
-        }
-        return result;
+        return system.unionAll(reachableReturns);
     }
 
     @Override
@@ -160,14 +149,9 @@ public class JsEvaluatorVisitor extends JSBaseVisitor<Type> {
             String propName = pathCtx.getChild(2).getText();
 
             // Wrap the constraint in a new Object bound: Object<propName: constraint, ...Spread>
-            Type parentConstraint = system.wrap(
-                    system.constructDef("Object",
-                            List.of(
-                                    new TypeDefParam.Named(system.unwrap(constraint), propName, false),
-                                    new TypeDefParam.Spread(system.topDef())
-                            )
-                    )
-            );
+            Type parentConstraint = system.object(
+                    TypeParameter.named(propName, constraint),
+                    TypeParameter.spread(system.top()));
 
             // Recurse up the AST tree
             applyPathConstraint(nextPath, parentConstraint);
@@ -203,40 +187,8 @@ public class JsEvaluatorVisitor extends JSBaseVisitor<Type> {
             // identifier . identifier
             Type objType = visit(ctx.getChild(0));
             String propName = ctx.getChild(2).getText();
-
-            TypeDef rawObj = system.unwrap(objType);
-            if (rawObj instanceof GenericTypeDef gen) {
-                for (TypeDefParam param : gen.parameters()) {
-                    if (param instanceof TypeDefParam.Named named && named.name().equals(propName)) {
-                        return system.wrap(param.type());
-                    }
-                }
-                if (gen.spreadParam() != null) {
-                    return system.wrap(gen.spreadParam());
-                }
-            }
-            // In a more robust implementation, we would recursively check parents or unions of GenericTypeDef.
-            // For schemas parsed as unions, we distribute the extraction.
-            if (rawObj instanceof UnionType union) {
-                List<Type> extracted = new ArrayList<>();
-                for (TypeDef member : union.members()) {
-                    if (member instanceof GenericTypeDef gen) {
-                        for (TypeDefParam param : gen.parameters()) {
-                            if (param instanceof TypeDefParam.Named named && named.name().equals(propName)) {
-                                extracted.add(system.wrap(param.type()));
-                            }
-                        }
-                    }
-                }
-                if (!extracted.isEmpty()) {
-                    Type res = extracted.getFirst();
-                    for (int i = 1; i < extracted.size(); i++) {
-                        res = res.union(extracted.get(i));
-                    }
-                    return res;
-                }
-            }
-            return system.type("Any");
+            Type extracted = objType.property(propName);
+            return extracted.isBottom() ? system.type("Any") : extracted;
         }
 
         if (ctx.getChildCount() == 3) {
@@ -279,15 +231,16 @@ public class JsEvaluatorVisitor extends JSBaseVisitor<Type> {
             // Check if function is available in current environment
             if (currentEnv.has(funcName)) {
                 Type funcType = currentEnv.get(funcName);
-                if (funcType instanceof Type.TypeFunction applicable) {
-                    return applicable.evaluate(args);
+                var fn = funcType.asFunction();
+                if (fn.isPresent()) {
+                    return fn.get().evaluate(args);
                 }
             } else {
                 return system.typeFunction(funcName).evaluate(args);
             }
         }
 
-        return system.wrap(system.bottomDef());
+        return system.bottom();
     }
 
     @Override
@@ -300,17 +253,17 @@ public class JsEvaluatorVisitor extends JSBaseVisitor<Type> {
         if (ctx.StringLiteral() != null) {
             String text = ctx.StringLiteral().getText();
             String val = text.substring(1, text.length() - 1); // remove quotes
-            return system.wrap(system.intersectDef(system.unwrap(system.type("String")), new StringConstraint(Operator.EQ, val)));
+            return system.literal(val);
         } else if (ctx.NumberLiteral() != null) {
             BigDecimal val = new BigDecimal(ctx.NumberLiteral().getText());
-            return system.wrap(system.intersectDef(system.unwrap(system.type("Number")), new NumberConstraint(Operator.EQ, val)));
+            return system.literal(val);
         } else if (ctx.BooleanLiteral() != null) {
             boolean val = Boolean.parseBoolean(ctx.BooleanLiteral().getText());
-            return system.wrap(system.intersectDef(system.unwrap(system.type("Bool")), new BooleanConstraint(Operator.EQ, val)));
+            return system.literal(val);
         } else if (ctx.NullLiteral() != null) {
             return system.type("Null");
         }
-        return system.wrap(system.bottomDef());
+        return system.bottom();
     }
 
     // Helper Environment Class for SSA & Scoping

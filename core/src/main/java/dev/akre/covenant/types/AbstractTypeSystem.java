@@ -4,10 +4,15 @@ import static dev.akre.covenant.types.NormalizerUtils.cartesianProduct;
 import static dev.akre.covenant.types.NormalizerUtils.unionCollector;
 import static java.util.Optional.*;
 
+import dev.akre.covenant.api.BoundOp;
 import dev.akre.covenant.api.Type;
 import dev.akre.covenant.api.TypeParameter;
+import dev.akre.covenant.api.TypeSession;
 import dev.akre.covenant.api.TypeSystem;
+import dev.akre.covenant.api.TypeSystemException;
+import dev.akre.covenant.api.TypeValidationException;
 import dev.akre.covenant.types.parser.Parser;
+import java.math.BigDecimal;
 import java.util.*;
 import java.util.function.BinaryOperator;
 import java.util.stream.Collectors;
@@ -24,15 +29,16 @@ public interface AbstractTypeSystem extends TypeSystem {
         return Optional.ofNullable(typesDef().get(name)).map(this::wrap);
     }
 
-    @SuppressWarnings("unchecked")
-    default <T extends Type> T expression(String expression) {
-        return (T) typeExpression(expression);
+    @Override
+    default Type expression(String expression) {
+        return typeExpression(expression);
     }
 
+    @Override
     default Type.TypeFunction typeFunction(String name) throws java.util.NoSuchElementException {
         TypeDef result = Optional.ofNullable(typesDef().get(name)).orElse(bottomDef());
         if (result instanceof ApplicableDef) {
-            return wrap(result);
+            return (Type.TypeFunction) wrap(result);
         } else {
             throw new java.util.NoSuchElementException("Not a function: " + name);
         }
@@ -43,10 +49,23 @@ public interface AbstractTypeSystem extends TypeSystem {
         TypeDef result = Optional.ofNullable(typesDef().get(name))
                 .orElseThrow(() -> new java.util.NoSuchElementException("Type not found: " + name));
         if (result instanceof TemplateType) {
-            return wrap(result);
+            return (Type.TemplateType) wrap(result);
         } else {
             throw new java.util.NoSuchElementException("Not a template: " + name);
         }
+    }
+
+    /**
+     * Returns the root {@link AbstractTypeSystem} owning base definitions (self for standalone systems,
+     * parent's root for scoped {@link TypeSession}s).
+     */
+    default AbstractTypeSystem rootSystem() {
+        return this;
+    }
+
+    @Override
+    default TypeSession newSession() {
+        return new DefaultTypeSession(this);
     }
 
     /**
@@ -147,10 +166,10 @@ public interface AbstractTypeSystem extends TypeSystem {
     default TypeDef unwrap(Type type) {
         if (type == null) {
             return null;
-        } else if (type instanceof OwnedTypeDef(AbstractTypeSystem system, TypeDef def) && system == this) {
-            return def;
+        } else if (type instanceof OwnedTypeDef o && o.system().rootSystem() == this.rootSystem()) {
+            return o.def();
         }
-        throw new IllegalArgumentException("Type does not belong to this TypeSystem");
+        throw new TypeSystemException("Type does not belong to this TypeSystem");
     }
 
     default List<TypeDef> unwrap(List<Type> types) {
@@ -291,6 +310,8 @@ public interface AbstractTypeSystem extends TypeSystem {
     default boolean isAssignableTo(Type self, Type other) {
         return self instanceof OwnedTypeDef s
                 && other instanceof OwnedTypeDef o
+                && s.system().rootSystem() == this.rootSystem()
+                && o.system().rootSystem() == this.rootSystem()
                 && !bottomDef().equals(unwrap(s))
                 && satisfies(unwrap(s), unwrap(o));
     }
@@ -298,6 +319,107 @@ public interface AbstractTypeSystem extends TypeSystem {
     default boolean isEquivalentTo(OwnedTypeDef self, OwnedTypeDef other) {
         return (unwrap(self) instanceof BottomType && unwrap(other) instanceof BottomType)
                 || (self.isAssignableTo(other) && self.isAssignableFrom(other));
+    }
+
+    // --- Programmatic Literals & Built-in Constraint Factories ---
+
+    @Override
+    default Type literal(String value) {
+        Objects.requireNonNull(value, "value must not be null");
+        ValueConstraint constraint = new StringConstraint(ValueConstraint.Operator.EQ, value);
+        return wrap(find("String")
+                .map(base -> intersectDef(unwrap(base), constraint))
+                .orElse(constraint));
+    }
+
+    @Override
+    default Type literal(long value) {
+        ValueConstraint constraint = new NumberConstraint(ValueConstraint.Operator.EQ, BigDecimal.valueOf(value));
+        return wrap(find("Int")
+                .or(() -> find("Number"))
+                .map(base -> intersectDef(unwrap(base), constraint))
+                .orElse(constraint));
+    }
+
+    @Override
+    default Type literal(double value) {
+        ValueConstraint constraint = new NumberConstraint(ValueConstraint.Operator.EQ, BigDecimal.valueOf(value));
+        return wrap(find("Float")
+                .or(() -> find("Number"))
+                .map(base -> intersectDef(unwrap(base), constraint))
+                .orElse(constraint));
+    }
+
+    @Override
+    default Type literal(BigDecimal value) {
+        Objects.requireNonNull(value, "value must not be null");
+        ValueConstraint constraint = new NumberConstraint(ValueConstraint.Operator.EQ, value);
+        return wrap(find("Number")
+                .map(base -> intersectDef(unwrap(base), constraint))
+                .orElse(constraint));
+    }
+
+    @Override
+    default Type literal(boolean value) {
+        ValueConstraint constraint = new BooleanConstraint(ValueConstraint.Operator.EQ, value);
+        return wrap(find("Bool")
+                .map(base -> intersectDef(unwrap(base), constraint))
+                .orElse(constraint));
+    }
+
+    @Override
+    default Type symbol(String symbol) {
+        Objects.requireNonNull(symbol, "symbol must not be null");
+        return wrap(new SymbolType(symbol));
+    }
+
+    @Override
+    default Type numericBound(BoundOp op, BigDecimal value) {
+        Objects.requireNonNull(value, "value must not be null");
+        return wrap(new NumberConstraint(toValueOperator(op), value));
+    }
+
+    @Override
+    default Type stringBound(BoundOp op, String value) {
+        Objects.requireNonNull(value, "value must not be null");
+        return wrap(new StringConstraint(toValueOperator(op), value));
+    }
+
+    @Override
+    default Type booleanBound(BoundOp op, boolean value) {
+        Objects.requireNonNull(op, "op must not be null");
+        if (op != BoundOp.EQ && op != BoundOp.NEQ) {
+            throw new TypeValidationException("Unsupported boolean bound operator: " + op);
+        }
+        return wrap(new BooleanConstraint(toValueOperator(op), value));
+    }
+
+    @Override
+    default Type matching(String regex) {
+        Objects.requireNonNull(regex, "regex must not be null");
+        return wrap(new RegexConstraint(ValueConstraint.Operator.MATCHES, regex));
+    }
+
+    @Override
+    default Type notMatching(String regex) {
+        Objects.requireNonNull(regex, "regex must not be null");
+        return wrap(new RegexConstraint(ValueConstraint.Operator.NOT_MATCHES, regex));
+    }
+
+    @Override
+    default Type lengthBetween(Integer min, Integer max) {
+        return wrap(new LengthConstraint(min, max));
+    }
+
+    private static ValueConstraint.Operator toValueOperator(BoundOp op) {
+        return switch (Objects.requireNonNull(op, "op must not be null")) {
+            case EQ -> ValueConstraint.Operator.EQ;
+            case NEQ -> ValueConstraint.Operator.NEQ;
+            case GT -> ValueConstraint.Operator.GT;
+            case GTE -> ValueConstraint.Operator.GTE;
+            case LT -> ValueConstraint.Operator.LT;
+            case LTE -> ValueConstraint.Operator.LTE;
+        };
     }
 
     default TypeDef unionDef(TypeDef... types) {
@@ -343,7 +465,9 @@ public interface AbstractTypeSystem extends TypeSystem {
     }
 
     default TypeDef intersectDef(TypeDef... types) {
-        if (Arrays.asList(types).contains(bottomDef())) {
+        if (types.length == 0) {
+            return topDef();
+        } else if (Arrays.asList(types).contains(bottomDef())) {
             return bottomDef();
         } else if (Arrays.stream(types).allMatch(ApplicableDef.class::isInstance)) {
             return intersectFunctions(types);
@@ -362,14 +486,14 @@ public interface AbstractTypeSystem extends TypeSystem {
      * Wraps a TypeDef with this TypeSystem into an OwnedTypeDef.
      */
     default OwnedTypeDef wrap(TypeDef def) {
-        return def == null ? null : new OwnedTypeDef(this, def);
+        return OwnedTypeDef.create(this, def);
     }
 
     default OwnedTypeDef adopt(Type type) {
         if (type instanceof OwnedTypeDef o) {
             return wrap(unwrap(o));
         } else {
-            throw new IllegalArgumentException();
+            throw new TypeSystemException("Cannot adopt type not managed by Covenant: " + type);
         }
     }
 }

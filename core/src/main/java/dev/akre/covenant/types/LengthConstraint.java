@@ -1,5 +1,6 @@
 package dev.akre.covenant.types;
 
+import dev.akre.covenant.api.TypeValidationException;
 import dev.akre.covenant.types.parser.Parser;
 import java.util.Collection;
 import java.util.Objects;
@@ -27,7 +28,7 @@ public record LengthConstraint(Integer min, Integer max) implements ValueConstra
         if (min == null) min = 0;
         if (min < 0) min = 0;
         if (max != null && max < min) {
-            throw new IllegalArgumentException("max cannot be less than min");
+            throw new TypeValidationException("max cannot be less than min");
         }
     }
 

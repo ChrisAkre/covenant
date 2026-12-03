@@ -1,13 +1,12 @@
 package dev.akre.covenant.jsonpath;
 
-import dev.akre.covenant.types.AbstractTypeSystem;
-import dev.akre.covenant.types.TypeSystemBuilderImpl;
-import dev.akre.covenant.types.JsonTypeSystem;
+import dev.akre.covenant.api.TypeSystem;
+import dev.akre.covenant.api.TypeSystems;
 
 public class JsonPathTypeSystem {
-    public static final AbstractTypeSystem INSTANCE = new TypeSystemBuilderImpl(JsonTypeSystem.INSTANCE)
+    public static final TypeSystem INSTANCE = TypeSystems.builder(TypeSystems.json())
             // Nodelist generic wrapper
-            .atom("Nodelist") // Need to ensure it can be generic
+            .atom("Nodelist")
             .arrayPattern()
 
             // Relational and equality operators (mapping directly from RFC 9535 filters)

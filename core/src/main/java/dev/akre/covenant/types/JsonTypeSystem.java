@@ -1,6 +1,7 @@
 package dev.akre.covenant.types;
 
 import dev.akre.covenant.api.Type;
+import dev.akre.covenant.api.TypeValidationException;
 import java.util.Map.Entry;
 
 /**
@@ -56,17 +57,17 @@ public final class JsonTypeSystem {
             OwnedTypeDef otherType = other.find(name)
                     .map(t -> (OwnedTypeDef) t)
                     .orElseThrow(() ->
-                            new IllegalArgumentException("AbstractTypeSystem is missing required JSON type: " + name));
+                            new TypeValidationException("AbstractTypeSystem is missing required JSON type: " + name));
 
             // Atom/Template Hierarchy check
             if (refType.def() instanceof AtomType refAtom) {
                 for (String pName : refAtom.parentNames()) {
                     OwnedTypeDef otherParent = other.find(pName)
                             .map(t -> (OwnedTypeDef) t)
-                            .orElseThrow(() -> new IllegalArgumentException(
+                            .orElseThrow(() -> new TypeValidationException(
                                     "AbstractTypeSystem is missing required JSON type: " + pName));
                     if (!otherType.isAssignableTo(otherParent)) {
-                        throw new IllegalArgumentException(
+                        throw new TypeValidationException(
                                 "Atom '%s' in target system must satisfy '%s' to be JSON-compatible"
                                         .formatted(name, pName));
                     }
@@ -75,10 +76,10 @@ public final class JsonTypeSystem {
                 for (String pName : refTemplate.parentNames()) {
                     OwnedTypeDef otherParent = other.find(pName)
                             .map(t -> (OwnedTypeDef) t)
-                            .orElseThrow(() -> new IllegalArgumentException(
+                            .orElseThrow(() -> new TypeValidationException(
                                     "AbstractTypeSystem is missing required JSON type: " + pName));
                     if (!otherType.isAssignableTo(otherParent)) {
-                        throw new IllegalArgumentException(
+                        throw new TypeValidationException(
                                 "Template '%s' in target system must satisfy '%s' to be JSON-compatible"
                                         .formatted(name, pName));
                     }
@@ -86,13 +87,13 @@ public final class JsonTypeSystem {
                 // Check constructor presence
                 if (refTemplate.constructor() != null
                         && (!(otherType.def() instanceof TemplateType t) || t.constructor() == null)) {
-                    throw new IllegalArgumentException("Template '%s' must have a TypeConstructor".formatted(name));
+                    throw new TypeValidationException("Template '%s' must have a TypeConstructor".formatted(name));
                 }
             } else {
                 // Logic for aliases/functions (Semantic round-trip)
                 OwnedTypeDef requiredSpec = other.typeExpression(refType.repr());
                 if (!other.satisfies(otherType.def(), requiredSpec.def())) {
-                    throw new IllegalArgumentException(
+                    throw new TypeValidationException(
                             "Type '%s' is incompatible with JsonTypeSystem. Expected at least: %s, Found: %s"
                                     .formatted(name, requiredSpec.repr(), otherType.repr()));
                 }

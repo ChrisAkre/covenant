@@ -1,9 +1,8 @@
 package dev.akre.covenant.jsonpath;
 
+import dev.akre.covenant.api.JsonSchemaParser;
 import dev.akre.covenant.api.Type;
-import dev.akre.covenant.types.AbstractTypeSystem;
-import dev.akre.covenant.types.JsonSchemaParser;
-import dev.akre.covenant.types.JsonTypeSystem;
+import dev.akre.covenant.api.TypeSystem;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.ObjectMapper;
@@ -13,7 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 public class JsonPathCovenantCheckerTest {
 
     private JsonPathCovenantChecker checker;
-    private AbstractTypeSystem system;
+    private TypeSystem system;
     private ObjectMapper mapper;
     private JsonSchemaParser jsonParser;
 
@@ -87,10 +86,6 @@ public class JsonPathCovenantCheckerTest {
         Type schema = parseSchema(STORE_SCHEMA);
         Type inferred = checker.infer(schema, "$.store.book[?(@.category == 'fiction')]");
 
-        // Since `additionalProperties: false` was set, there is no spread.
-        // The original type is: Object<category: String, author: String, title: String, isbn: ?String, price: Number>
-        // The constraint applied is: Object<category: 'fiction' & String, ...>
-        // The result type generated during traversal might collapse into generic constraints
         Type expected = system.expression("Nodelist<Object<category: \"fiction\", ...>>");
 
         assertTrue(expected.isAssignableFrom(inferred), "Filter should narrow member type appropriately. Expected: " + expected.repr() + ", Actual: " + inferred.repr());
@@ -105,8 +100,6 @@ public class JsonPathCovenantCheckerTest {
         Type schema = parseSchema(STORE_SCHEMA);
         Type inferred = checker.infer(schema, "$..price");
 
-        // Deep scan for 'price' should extract Number from book properties, and Number from bicycle properties.
-        // Thus the resulting type is Nodelist<Number>
         Type expectedPriceResult = system.expression("Nodelist<Number>");
         assertTrue(expectedPriceResult.isAssignableFrom(inferred), "Deep scan should union all 'price' properties. Expected: " + expectedPriceResult.repr() + ", Actual: " + inferred.repr());
     }
