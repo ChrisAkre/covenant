@@ -8,7 +8,7 @@
     </parent>
 
     <artifactId>typesystem-core</artifactId>
-    <name>Convenant Type System</name>
+    <name>Covenant Type System</name>
     <description>A Pure, Stateless Type Engine for Expression-Oriented Languages</description>
 
     <dependencies>
@@ -77,8 +77,8 @@
                 <version>1.0.6</version>
                 <extensions>true</extensions>
                 <configuration>
-                    <fixtureNameTemplate>Convenant Type System</fixtureNameTemplate>
-                    <fixtureDescriptionTemplate>Test Fixtures for the Covenent Type System</fixtureDescriptionTemplate>
+                    <fixtureNameTemplate>Covenant Type System</fixtureNameTemplate>
+                    <fixtureDescriptionTemplate>Test Fixtures for the Covenant Type System</fixtureDescriptionTemplate>
                     <fixturesArtifactId>typesystem-test-fixtures</fixturesArtifactId>
                     <fixturesSourceDirectory>${project.basedir}/src/testFixtures/java</fixturesSourceDirectory>
                     <copyTarget>${project.basedir}/tmp-test-fixtures-deploy/pom.xml</copyTarget>

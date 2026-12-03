@@ -1,7 +1,6 @@
 package dev.akre.covenant.types;
 
 import dev.akre.covenant.api.Type;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
 public class ObjectsTypeTest {
