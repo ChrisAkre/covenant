@@ -5,7 +5,10 @@ import java.util.List;
 
 public class TypeUtilities {
 
-    public static Type concatGenericTypes(Type.GenericType self, Type.GenericType other) {
+    public static Type concatGenericTypes(Type self, Type other) {
+        if (self == null || other == null) {
+            return null;
+        }
         if (self.isArray() && other.isArray()) {
             return concatArrayTypes(self, other);
         } else if (self.isObject() && other.isObject()) {
@@ -13,6 +16,22 @@ public class TypeUtilities {
         } else {
             return self.system().bottom();
         }
+    }
+
+    public static Type concatGenericTypes(Type.GenericType self, Type.GenericType other) {
+        return concatGenericTypes((Type) self, (Type) other);
+    }
+
+    public static Type concatArrayTypes(Type self, Type other) {
+        if (!self.isArray() || !other.isArray()) {
+            return self.system().bottom();
+        }
+        var selfGen = self.asGeneric();
+        var otherGen = other.asGeneric();
+        if (selfGen.isEmpty() || otherGen.isEmpty()) {
+            return self.system().bottom();
+        }
+        return concatArrayTypes(selfGen.get(), otherGen.get());
     }
 
     public static Type concatArrayTypes(Type.GenericType self, Type.GenericType other) {
@@ -76,6 +95,18 @@ public class TypeUtilities {
         return self.template().construct(mergedParams);
     }
 
+    public static Type concatObjectTypes(Type self, Type other) {
+        if (!self.isObject() || !other.isObject()) {
+            return self.system().bottom();
+        }
+        var selfGen = self.asGeneric();
+        var otherGen = other.asGeneric();
+        if (selfGen.isEmpty() || otherGen.isEmpty()) {
+            return self.system().bottom();
+        }
+        return concatObjectTypes(selfGen.get(), otherGen.get());
+    }
+
     public static Type concatObjectTypes(Type.GenericType self, Type.GenericType other) {
         if (!self.isObject() || !other.isObject()) {
             return self.system().bottom();
@@ -109,10 +140,9 @@ public class TypeUtilities {
                     }
                     processedRightNamed.add(n1.name());
                 } else if (otherIsOpen) {
-                    if (otherSpreadType != null
-                            && !otherSpreadType.repr().equals("Any")
-                            && !otherSpreadType.repr().equals("top")) {
-                        mergedParams.add(new TypeParameter.Named(tp1.type().union(otherSpreadType), n1.name(), n1.optional()));
+                    if (otherSpreadType != null && !otherSpreadType.isTop()) {
+                        mergedParams.add(new TypeParameter.Named(
+                                tp1.type().union(otherSpreadType), n1.name(), n1.optional()));
                     }
                 } else {
                     mergedParams.add(tp1);
@@ -130,10 +160,10 @@ public class TypeUtilities {
                     }
                     processedRightConstrained.add(key);
                 } else if (otherIsOpen) {
-                    if (otherSpreadType != null
-                            && !otherSpreadType.repr().equals("Any")
-                            && !otherSpreadType.repr().equals("top")) {
-                        mergedParams.add(new TypeParameter.Constrained(tp1.type().union(otherSpreadType), c1.keyword(), c1.value(), c1.optional()));
+                    if (otherSpreadType != null && !otherSpreadType.isTop()) {
+                        mergedParams.add(new TypeParameter.Constrained(
+                                tp1.type().union(otherSpreadType),
+                                c1.keyword(), c1.value(), c1.optional()));
                     }
                 } else {
                     mergedParams.add(tp1);

@@ -1,24 +1,26 @@
 package dev.akre.covenant.jolt;
 
+import dev.akre.covenant.api.BoundOp;
 import dev.akre.covenant.api.Type;
-import dev.akre.covenant.api.TypeParameter;
 import dev.akre.covenant.api.TypeAttribute;
-import dev.akre.covenant.types.*;
+import dev.akre.covenant.api.TypeParameter;
+import dev.akre.covenant.api.TypeSystem;
 import tools.jackson.databind.JsonNode;
 import com.bazaarvoice.jolt.common.PathElementBuilder;
 import com.bazaarvoice.jolt.common.pathelement.*;
 import com.bazaarvoice.jolt.common.tree.*;
 
+import java.math.BigDecimal;
 import java.util.*;
 import java.util.stream.*;
 
 public class JoltCovenantChecker {
 
-    private final AbstractTypeSystem typeSystem;
+    private final TypeSystem typeSystem;
 
     private static record Placement(Type type, boolean isMulti) {}
 
-    public JoltCovenantChecker(AbstractTypeSystem typeSystem) {
+    public JoltCovenantChecker(TypeSystem typeSystem) {
         this.typeSystem = typeSystem;
     }
 
@@ -88,8 +90,7 @@ public class JoltCovenantChecker {
     }
 
     private Object wrapType(Type type) {
-        TypeDef def = typeSystem.unwrap(type);
-        if (def.attributes().contains(TypeAttribute.ARRAY)) {
+        if (type.is(TypeAttribute.ARRAY) || type.isArray()) {
             return new TypeList(type, typeSystem, this);
         }
         return new TypeMap(type, typeSystem, this);
@@ -97,10 +98,10 @@ public class JoltCovenantChecker {
 
     public static class TypeMap extends AbstractMap<String, Object> {
         final Type type;
-        final AbstractTypeSystem typeSystem;
+        final TypeSystem typeSystem;
         final JoltCovenantChecker checker;
 
-        public TypeMap(Type type, AbstractTypeSystem typeSystem, JoltCovenantChecker checker) {
+        public TypeMap(Type type, TypeSystem typeSystem, JoltCovenantChecker checker) {
             this.type = type;
             this.typeSystem = typeSystem;
             this.checker = checker;
@@ -109,8 +110,7 @@ public class JoltCovenantChecker {
         @Override public Object get(Object key) {
             Type t = checker.term(type, (String) key);
             if (t == null || t.isBottom()) return null;
-            TypeDef def = typeSystem.unwrap(t);
-            if (!def.attributes().contains(TypeAttribute.OBJECT) && !def.attributes().contains(TypeAttribute.ARRAY)) {
+            if (!t.is(TypeAttribute.OBJECT) && !t.is(TypeAttribute.ARRAY) && !t.isObject() && !t.isArray()) {
                 return checker.getRepresentativeValue(t);
             }
             return checker.wrapType(t);
@@ -118,8 +118,7 @@ public class JoltCovenantChecker {
 
         @Override public boolean containsKey(Object key) {
             Type t = checker.term(type, (String) key);
-            boolean res = t != null && !t.isBottom();
-            return res;
+            return t != null && !t.isBottom();
         }
 
         @Override public Set<Entry<String, Object>> entrySet() { return Collections.emptySet(); }
@@ -127,10 +126,10 @@ public class JoltCovenantChecker {
 
     public static class TypeList extends AbstractList<Object> {
         final Type type;
-        final AbstractTypeSystem typeSystem;
+        final TypeSystem typeSystem;
         final JoltCovenantChecker checker;
 
-        public TypeList(Type type, AbstractTypeSystem typeSystem, JoltCovenantChecker checker) {
+        public TypeList(Type type, TypeSystem typeSystem, JoltCovenantChecker checker) {
             this.type = type;
             this.typeSystem = typeSystem;
             this.checker = checker;
@@ -139,8 +138,7 @@ public class JoltCovenantChecker {
         @Override public Object get(int index) {
             Type t = checker.term(type, String.valueOf(index));
             if (t == null || t.isBottom()) return null;
-            TypeDef def = typeSystem.unwrap(t);
-            if (!def.attributes().contains(TypeAttribute.OBJECT) && !def.attributes().contains(TypeAttribute.ARRAY)) {
+            if (!t.is(TypeAttribute.OBJECT) && !t.is(TypeAttribute.ARRAY) && !t.isObject() && !t.isArray()) {
                 return checker.getRepresentativeValue(t);
             }
             return checker.wrapType(t);
@@ -167,7 +165,7 @@ public class JoltCovenantChecker {
             String path = entry.getKey();
             List<Placement> placements = entry.getValue();
             
-            Type combinedType = typeSystem.union(placements.stream().map(p -> p.type).toArray(Type[]::new));
+            Type combinedType = typeSystem.unionAll(placements.stream().map(p -> p.type).toList());
             
             boolean anyMulti = false;
             for (Placement p : placements) {
@@ -188,39 +186,15 @@ public class JoltCovenantChecker {
             if (finalPlacements.isEmpty()) {
                 return typeSystem.nil();
             }
-            Type intersected = typeSystem.intersect(finalPlacements.toArray(new Type[0]));
-            return close(intersected);
+            Type intersected = typeSystem.intersectAll(finalPlacements);
+            return intersected.close();
         } catch (Exception e) {
             return typeSystem.nil();
         }
     }
 
-    private Type close(Type type) {
-        if (type == null || type.isBottom()) return type;
-        TypeDef def = typeSystem.unwrap(type);
-        try {
-            if (def instanceof UnionType u) {
-                return typeSystem.union(u.members().stream().map(m -> close(typeSystem.wrap(m))).toArray(Type[]::new));
-            }
-            if (def instanceof GenericTypeDef g && g.pattern() == AbstractTypeSystemBuilder.PatternConstructor.Pattern.OBJECT) {
-                List<TypeParameter> params = new ArrayList<>();
-                for (TypeDefParam tp : g.parameters()) {
-                    if (tp instanceof TypeDefParam.Spread) continue;
-                    if (tp instanceof TypeDefParam.Named n) {
-                        params.add(new TypeParameter.Named(close(typeSystem.wrap(n.type())), n.name(), n.optional()));
-                    } else if (tp instanceof TypeDefParam.Constrained c) {
-                        params.add(new TypeParameter.Constrained(close(typeSystem.wrap(c.type())), c.constraint().keywordString(), c.constraint().valueString(), c.optional()));
-                    }
-                }
-                return typeSystem.template(g.template().name()).construct(params);
-            }
-        } catch (Exception e) { /* ignoring exception to fallback to parentType */ }
-        return type;
-    }
-
     private Type buildArrayOf(List<Type> types) {
-        Type union = typeSystem.union(types.toArray(new Type[0]));
-        return typeSystem.template("Array").construct(List.of(new TypeParameter.Positional(union, 0, true)));
+        return typeSystem.array(typeSystem.unionAll(types));
     }
 
     public boolean verify(Type inputSchema, JsonNode spec, Type expectedSchema) {
@@ -405,34 +379,26 @@ public class JoltCovenantChecker {
 
             try {
                 if (key.equals("*")) {
-                     TypeDef parentDef = typeSystem.unwrap(parentType);
-                     if (parentDef.attributes().contains(dev.akre.covenant.api.TypeAttribute.ARRAY)) {
-                          Type constraint = typeSystem.template("Array").construct(List.of(
-                               new dev.akre.covenant.api.TypeParameter.Positional(childType, 0, true)
-                          ));
-                          refinedParentType = typeSystem.intersect(parentType, constraint);
-                     }
+                    if (parentType.is(TypeAttribute.ARRAY) || parentType.isArray()) {
+                        refinedParentType = typeSystem.intersect(parentType, typeSystem.array(childType));
+                    }
                 } else if (key.matches("\\d+")) {
-                     TypeDef parentDef = typeSystem.unwrap(parentType);
-                     if (parentDef.attributes().contains(dev.akre.covenant.api.TypeAttribute.ARRAY)) {
-                          Type constraint = typeSystem.template("Array").construct(List.of(
-                               new dev.akre.covenant.api.TypeParameter.Positional(childType, Integer.parseInt(key), true),
-                               new dev.akre.covenant.api.TypeParameter.Spread(typeSystem.top())
-                          ));
-                          refinedParentType = typeSystem.intersect(parentType, constraint);
-                     } else {
-                          Type constraint = typeSystem.template("Object").construct(List.of(
-                              new dev.akre.covenant.api.TypeParameter.Named(childType, key, false),
-                              new dev.akre.covenant.api.TypeParameter.Spread(typeSystem.top())
-                          ));
-                          refinedParentType = typeSystem.intersect(parentType, constraint);
-                     }
+                    if (parentType.is(TypeAttribute.ARRAY) || parentType.isArray()) {
+                        Type constraint = typeSystem.template("Array").construct(List.of(
+                                new TypeParameter.Positional(childType, Integer.parseInt(key), true),
+                                new TypeParameter.Spread(typeSystem.top())));
+                        refinedParentType = typeSystem.intersect(parentType, constraint);
+                    } else {
+                        Type constraint = typeSystem.object(
+                                new TypeParameter.Named(childType, key, false),
+                                new TypeParameter.Spread(typeSystem.top()));
+                        refinedParentType = typeSystem.intersect(parentType, constraint);
+                    }
                 } else {
-                     Type constraint = typeSystem.template("Object").construct(List.of(
-                         new dev.akre.covenant.api.TypeParameter.Named(childType, key, false),
-                         new dev.akre.covenant.api.TypeParameter.Spread(typeSystem.top())
-                     ));
-                     refinedParentType = typeSystem.intersect(parentType, constraint);
+                    Type constraint = typeSystem.object(
+                            new TypeParameter.Named(childType, key, false),
+                            new TypeParameter.Spread(typeSystem.top()));
+                    refinedParentType = typeSystem.intersect(parentType, constraint);
                 }
             } catch (Exception e) { /* ignoring exception to fallback to parentType */ }
 
@@ -477,30 +443,29 @@ public class JoltCovenantChecker {
         }
         
         if (!matchedAny) {
-             TypeDef def = typeSystem.unwrap(currentType);
-             if (def.attributes().contains(TypeAttribute.ARRAY)) {
-                  Type valueType = typeSystem.wrap(TypeSystemUtils.valueTypeOf(typeSystem, def));
-                  if (!valueType.isBottom()) {
-                       MatchedElement match = star.match("0", walkedPath);
-                       if (match != null) {
-                            List<EvaluationFrame> nextStack = new ArrayList<>(frameStack);
-                            nextStack.add(new EvaluationFrame(valueType, getGroups(match), true));
-                nextStack = refineStack(nextStack);
-                            traverse(valueType, subSpec, nextStack, pathPlacements);
-                       }
-                  }
-             } else if (TypeSystemUtils.isPrimitive(def)) {
-                  String valStr = getRepresentativeValue(currentType);
-                  MatchedElement match = star.match(valStr, walkedPath);
-                  if (match == null) {
-                      match = star.match(star.getRawKey(), walkedPath);
-                  }
-                  if (match != null) {
-                      List<EvaluationFrame> nextStack = new ArrayList<>(frameStack);
-                      nextStack.add(new EvaluationFrame(currentType, getGroups(match), true));
-                      traverse(currentType, subSpec, nextStack, pathPlacements);
-                  }
-             }
+            if (currentType.is(TypeAttribute.ARRAY) || currentType.isArray()) {
+                Type valueType = currentType.valueType();
+                if (!valueType.isBottom()) {
+                    MatchedElement match = star.match("0", walkedPath);
+                    if (match != null) {
+                        List<EvaluationFrame> nextStack = new ArrayList<>(frameStack);
+                        nextStack.add(new EvaluationFrame(valueType, getGroups(match), true));
+                        nextStack = refineStack(nextStack);
+                        traverse(valueType, subSpec, nextStack, pathPlacements);
+                    }
+                }
+            } else if (currentType.isPrimitive()) {
+                String valStr = getRepresentativeValue(currentType);
+                MatchedElement match = star.match(valStr, walkedPath);
+                if (match == null) {
+                    match = star.match(star.getRawKey(), walkedPath);
+                }
+                if (match != null) {
+                    List<EvaluationFrame> nextStack = new ArrayList<>(frameStack);
+                    nextStack.add(new EvaluationFrame(currentType, getGroups(match), true));
+                    traverse(currentType, subSpec, nextStack, pathPlacements);
+                }
+            }
         }
     }
 
@@ -544,15 +509,14 @@ public class JoltCovenantChecker {
     }
 
     private List<Type> expandForMatch(Type type) {
-        TypeDef def = typeSystem.unwrap(type);
-        if (def instanceof UnionType u) {
-            return u.members().stream().map(typeSystem::wrap).collect(Collectors.toList());
+        List<Type> branches = type.unionBranches();
+        if (branches.size() > 1) {
+            return branches;
         }
-        if (def instanceof NominalDef n && n.name().equals("Bool")) {
+        if ("Bool".equals(type.nominalName().orElse(null)) && type.literalValue().isEmpty()) {
             return List.of(
-                (Type) typeSystem.expression("true"),
-                (Type) typeSystem.expression("false")
-            );
+                    typeSystem.literal(true),
+                    typeSystem.literal(false));
         }
         return List.of(type);
     }
@@ -600,10 +564,7 @@ public class JoltCovenantChecker {
         
         if (match != null) {
             String val = match.getRawKey();
-            Type valType = typeSystem.intersect(
-                typeSystem.type("String"),
-                (Type) typeSystem.expression("\"" + val.replace("\"", "\"\"") + "\"")
-            );
+            Type valType = typeSystem.literal(val);
             List<EvaluationFrame> nextStack = new ArrayList<>(frameStack);
             // Hash match should push the literal value into the frame
             nextStack.add(new EvaluationFrame(currentType, new String[]{val}));
@@ -626,25 +587,25 @@ public class JoltCovenantChecker {
         if (obj instanceof TypeList tl) return tl.type;
         if (obj instanceof Type t) return t;
         if (obj instanceof String s) {
-             if (s.startsWith("{{TYPE:") && s.endsWith("}}")) {
-                 String name = s.substring(7, s.length() - 2);
-                 try { return typeSystem.type(name); } catch (Exception e) { /* ignoring exception to fallback to parentType */ }
-                 return typeSystem.top();
-             }
-             if (s.startsWith("{{REGEX:") && s.endsWith("}}")) {
-                 String regex = s.substring(8, s.length() - 2);
-                 return (Type) typeSystem.expression("matches \"" + regex + "\"");
-             }
-             if (s.matches("-?\\d+(\\.\\d+)?") || s.equals("true") || s.equals("false")) {
-                  return (Type) typeSystem.expression(s);
-             }
-             return (Type) typeSystem.expression("\"" + s.replace("\"", "\"\"") + "\"");
+            if (s.startsWith("{{TYPE:") && s.endsWith("}}")) {
+                String name = s.substring(7, s.length() - 2);
+                try { return typeSystem.type(name); } catch (Exception e) { /* ignoring exception to fallback to parentType */ }
+                return typeSystem.top();
+            }
+            if (s.startsWith("{{REGEX:") && s.endsWith("}}")) {
+                String regex = s.substring(8, s.length() - 2);
+                return typeSystem.matching(regex);
+            }
+            if (s.matches("-?\\d+(\\.\\d+)?") || s.equals("true") || s.equals("false")) {
+                return typeSystem.expression(s);
+            }
+            return typeSystem.literal(s);
         }
         if (obj instanceof Boolean b) {
-            return (Type) typeSystem.expression(b.toString());
+            return typeSystem.literal(b);
         }
         if (obj instanceof Number n) {
-            return (Type) typeSystem.expression(n.toString());
+            return typeSystem.expression(n.toString());
         }
         return null;
     }
@@ -669,27 +630,18 @@ public class JoltCovenantChecker {
         return parts;
     }
 
-    private boolean isAtom(Type type) {
-        TypeDef def = typeSystem.unwrap(type);
-        return def instanceof AtomType;
-    }
-
     private Type narrowNonNull(Type type) {
         if (type == null) return null;
-        TypeDef def = typeSystem.unwrap(type);
-        TypeDef nilDef = typeSystem.nilDef();
-        if (nilDef == null) return type;
-
-        if (def instanceof UnionType u) {
-            List<TypeDef> nonNullMembers = u.members().stream()
-                    .filter(m -> !m.equals(nilDef))
+        List<Type> branches = type.unionBranches();
+        if (branches.size() > 1) {
+            Type nil = typeSystem.nil();
+            List<Type> nonNullMembers = branches.stream()
+                    .filter(m -> !m.equals(nil))
                     .toList();
             if (nonNullMembers.isEmpty()) return type;
-            if (nonNullMembers.size() < u.members().size()) {
-                return typeSystem.wrap(typeSystem.unionDef(nonNullMembers.toArray(new TypeDef[0])));
+            if (nonNullMembers.size() < branches.size()) {
+                return typeSystem.unionAll(nonNullMembers);
             }
-        } else if (def.equals(nilDef)) {
-            return type;
         }
         return type;
     }
@@ -702,61 +654,28 @@ public class JoltCovenantChecker {
         if (repr.matches("-?\\d+(\\.\\d+)?") || repr.equals("true") || repr.equals("false")) return repr;
 
         Type narrowed = narrowNonNull(type);
-        TypeDef def = typeSystem.unwrap(narrowed);
 
-        String eqValue = extractEq(def);
-        if (eqValue != null) {
-            return eqValue;
+        Optional<String> eqValue = narrowed.literalValue();
+        if (eqValue.isPresent()) {
+            return eqValue.get();
         }
 
-        String regex = extractRegex(def);
-        if (regex != null) {
-            return "{{REGEX:" + regex + "}}";
+        Optional<String> regex = narrowed.regexPattern();
+        if (regex.isPresent()) {
+            return "{{REGEX:" + regex.get() + "}}";
         }
 
-        if (def instanceof NominalDef n) {
-            String name = n.name();
-            if (name.equals("String") || name.equals("Number") || name.equals("Bool") || name.equals("Int") || name.equals("Float") || name.equals("Null") || name.equals("Any") || name.equals("top")) {
+        Optional<String> nomName = narrowed.nominalName();
+        if (nomName.isPresent()) {
+            String name = nomName.get();
+            if (name.equals("String") || name.equals("Number") || name.equals("Bool")
+                    || name.equals("Int") || name.equals("Float") || name.equals("Null")
+                    || name.equals("Any") || name.equals("top")) {
                 return "{{TYPE:" + name + "}}";
             }
         }
-        
+
         return "{{TYPE:Any}}";
-    }
-
-    private String extractEq(TypeDef def) {
-        if (def instanceof StringConstraint sc && sc.operator() == ValueConstraint.Operator.EQ) {
-            return sc.value();
-        }
-        if (def instanceof NumberConstraint nc && nc.operator() == ValueConstraint.Operator.EQ) {
-            return nc.value().toPlainString();
-        }
-        if (def instanceof BooleanConstraint bc && bc.operator() == ValueConstraint.Operator.EQ) {
-            return String.valueOf(bc.value());
-        }
-        if (def instanceof IntersectionType i) {
-            for (TypeDef member : i.members()) {
-                String eq = extractEq(member);
-                if (eq != null) return eq;
-            }
-        }
-        return null;
-    }
-
-    private String extractRegex(TypeDef def) {
-        if (def instanceof RegexConstraint rc && rc.operator() == ValueConstraint.Operator.MATCHES) {
-            return rc.value();
-        }
-        if (def instanceof StringConstraint sc && sc.operator() == ValueConstraint.Operator.MATCHES) {
-            return sc.value();
-        }
-        if (def instanceof IntersectionType i) {
-            for (TypeDef member : i.members()) {
-                String r = extractRegex(member);
-                if (r != null) return r;
-            }
-        }
-        return null;
     }
 
     private Type buildNestedObjectFromPath(String path, Type leafType) {
@@ -812,73 +731,67 @@ public class JoltCovenantChecker {
 
     private Type term(Type type, String key) {
         if (type.isBottom()) return type;
-        TypeDef subject = typeSystem.unwrap(type);
 
         if (key.equals("*")) {
-            if (subject instanceof GenericTypeDef g) {
-                List<TypeDef> types = new ArrayList<>();
-                for (TypeDefParam tp : g.parameters()) {
-                    if (tp instanceof TypeDefParam.Constrained) {
-                        types.add(tp.type());
-                    }
-                }
-                if (!types.isEmpty()) {
-                    return typeSystem.wrap(typeSystem.unionDef(types.toArray(new TypeDef[0])));
+            var objOpt = type.asObject();
+            if (objOpt.isPresent()) {
+                List<Type> constrained = objOpt.get().constrainedProperties().stream()
+                        .map(TypeParameter::type)
+                        .toList();
+                if (!constrained.isEmpty()) {
+                    return typeSystem.unionAll(constrained);
                 }
             }
-            return typeSystem.wrap(TypeSystemUtils.valueTypeOf(typeSystem, subject));
+            return type.valueType();
         }
 
-        if (subject instanceof NominalDef n && !n.name().equals("bottom")) {
-             if (n.name().equals("top") || n.name().equals("Any") || (!key.equals("*") && !subject.attributes().contains(TypeAttribute.OBJECT) && !subject.attributes().contains(TypeAttribute.ARRAY))) {
-                  return type;
-             }
+        if (type.nominalName().isPresent() && !type.isBottom()) {
+            if (type.isTop() || (!key.equals("*") && !type.is(TypeAttribute.OBJECT) && !type.is(TypeAttribute.ARRAY))) {
+                return type;
+            }
         }
-        
-        if (TypeSystemUtils.isPrimitive(subject)) {
+
+        if (type.isPrimitive()) {
             if (key.matches("-?\\d+(\\.\\d+)?")) {
-                return typeSystem.intersect(type, typeSystem.expression("eq " + key));
+                return typeSystem.intersect(type, typeSystem.numericBound(BoundOp.EQ, new BigDecimal(key)));
             }
             if (key.equals("true") || key.equals("false")) {
-                return typeSystem.intersect(type, typeSystem.expression("eq " + key));
+                return typeSystem.intersect(type, typeSystem.booleanBound(BoundOp.EQ, Boolean.parseBoolean(key)));
             }
-            return typeSystem.intersect(type, typeSystem.expression("eq '" + key.replace("'", "''") + "'"));
+            return typeSystem.intersect(type, typeSystem.stringBound(BoundOp.EQ, key));
         }
-        
-        TypeDef segment = typeSystem.unwrap((dev.akre.covenant.api.Type) typeSystem.expression("'" + key.replace("'", "''") + "'"));
-        TypeDef result = TypeSystemUtils.termAt(typeSystem, subject, segment);
-        return typeSystem.wrap(result);
+
+        return type.termAt(key);
     }
 
     private Set<String> extractKeys(Type type) {
         Set<String> keys = new LinkedHashSet<>();
-        TypeDef def = typeSystem.unwrap(type);
-        collectKeys(def, keys);
+        collectKeys(type, keys);
         return keys;
     }
 
-    private void collectKeys(TypeDef def, Set<String> keys) {
-        if (def instanceof UnionType u) {
-            for (TypeDef member : u.members()) {
+    private void collectKeys(Type type, Set<String> keys) {
+        List<Type> branches = type.unionBranches();
+        if (branches.size() > 1) {
+            for (Type member : branches) {
                 collectKeys(member, keys);
             }
-        } else if (def instanceof GenericTypeDef g) {
-            if (g.pattern() == AbstractTypeSystemBuilder.PatternConstructor.Pattern.OBJECT) {
-                boolean hasWildcard = false;
-                for (TypeDefParam tp : g.parameters()) {
-                    if (tp instanceof TypeDefParam.Named n) {
-                        keys.add(n.name());
-                    } else {
-                        hasWildcard = true;
-                    }
-                }
-                if (hasWildcard) {
-                    keys.add("*");
-                }
-            } else if (g.pattern() == AbstractTypeSystemBuilder.PatternConstructor.Pattern.ARRAY) {
-                keys.add("0");
+            return;
+        }
+        var objOpt = type.asObject();
+        if (objOpt.isPresent()) {
+            Type.ObjectView obj = objOpt.get();
+            for (TypeParameter.Named n : obj.namedProperties()) {
+                keys.add(n.name());
+            }
+            if (!obj.constrainedProperties().isEmpty() || obj.isOpen()) {
                 keys.add("*");
             }
+            return;
+        }
+        if (type.isArray()) {
+            keys.add("0");
+            keys.add("*");
         }
     }
 

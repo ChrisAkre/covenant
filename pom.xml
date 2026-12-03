@@ -124,7 +124,7 @@
                         </includes>
                         <replacements>
                             <replacement>
-                                <token><![CDATA[(<artifactId>typesystem-core</artifactId>\s*<version>).*?(</version>)]]></token>
+                                <token><![CDATA[(<artifactId>typesystem-(?:api|core)</artifactId>\s*<version>).*?(</version>)]]></token>
                                 <value><![CDATA[$1${project.version}$2]]></value>
                             </replacement>
                         </replacements>
