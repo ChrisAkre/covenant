@@ -11,7 +11,7 @@
     </modules>
     <packaging>pom</packaging>
 
-    <name>Convenant Type System parent pom</name>
+    <name>Covenant Type System parent pom</name>
     <description>A Customizable Type Engine for Expression-Oriented Languages</description>
     <url>https://github.com/ChrisAkre/covenant</url>
 
@@ -115,7 +115,13 @@
                     <version>1.5.3</version>
                     <configuration>
                         <skip>${parent.tasks.skip}</skip>
-                        <file>${project.basedir}/javascript-example/pom.xml</file>
+                        <basedir>${project.basedir}</basedir>
+                        <includes>
+                            <include>javascript-example/pom.xml</include>
+                            <include>jolt-example/pom.xml</include>
+                            <include>jsonpath-example/pom.xml</include>
+                            <include>core/README.md</include>
+                        </includes>
                         <replacements>
                             <replacement>
                                 <token><![CDATA[(<artifactId>typesystem-core</artifactId>\s*<version>).*?(</version>)]]></token>
@@ -150,7 +156,7 @@
                             <configuration>
                                 <arguments>
                                     <argument>-c</argument>
-                                    <argument><![CDATA[git add javascript-example/ *.md && git commit -m "[skip ci] update documentation and examples" javascript-example/ *.md || true]]></argument>
+                                    <argument><![CDATA[git add javascript-example/ jolt-example/ jsonpath-example/ core/README.md *.md && git commit -m "[skip ci] update documentation and examples" javascript-example/ jolt-example/ jsonpath-example/ core/README.md *.md || true]]></argument>
                                 </arguments>
                             </configuration>
                         </execution>

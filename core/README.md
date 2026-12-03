@@ -23,9 +23,9 @@ constructed expressions.
 
 ```xml
 <dependency>
-    <groupId>dev.akre</groupId>
-    <artifactId>covenant-types</artifactId>
-    <version>1.1.0-SNAPSHOT</version>
+    <groupId>dev.akre.covenant</groupId>
+    <artifactId>typesystem-core</artifactId>
+    <version>0.1.17</version>
 </dependency>
 ```
 
@@ -37,13 +37,13 @@ import dev.akre.covenant.types.TestTypeSystem;
 
 // Build the type system
 TestTypeSystem system = new TestTypeSystemBuilder()
-    .typeAtom("String")
-    .typeAtom("Number")
-    .typeAtom("Int").satisfies("Number")
+    .atom("String")
+    .atom("Number")
+    .atom("Int").satisfies("Number")
     .build();
 
 system.assertThat("Int").satisfies("Number");
-system.assertThat("String | Number").satisfies("String | Int | Float"); // if Float is in Number
+system.assertThat("String | Int").satisfies("String | Number");
 ```
 
 ## JSON Type System Example
@@ -51,27 +51,21 @@ system.assertThat("String | Number").satisfies("String | Int | Float"); // if Fl
 A complete type system built for JSON is already provided:
 
 ```java
+import dev.akre.covenant.api.TypeSystem;
 import dev.akre.covenant.types.JsonTypeSystem;
-import dev.akre.covenant.types.TypeSystem;
 import dev.akre.covenant.types.TestTypeSystem;
 import dev.akre.covenant.types.TestTypeSystemBuilder;
 
 TypeSystem json = JsonTypeSystem.INSTANCE;
 
-assertTrue(json.type("Int").
-
-satisfies(json.type("Float")));
+assertTrue(json.type("Float").isAssignableFrom(json.type("Int")));
 
 // You can also extend it!
 TestTypeSystem extendedSystem = new TestTypeSystemBuilder(JsonTypeSystem.INSTANCE)
         .typeAlias("FooString", "String & 'foo'")
         .build();
 
-extendedSystem.
-
-assertThat("FooString").
-
-satisfies("String");
+extendedSystem.assertThat("FooString").satisfies("String");
 ```
 
 ## Advanced Operations
@@ -93,7 +87,7 @@ system.assertThat("Int | Float").satisfies("Float");
 ```java
 TestTypeSystem system = new TestTypeSystemBuilder()
     .atom("String")
-    .atom("Null")
+    .atom("Null").asNull()
     .build();
 
 system.assertThat("String").satisfies("String?");
@@ -106,7 +100,7 @@ system.assertThat("Null").satisfies("String?");
 TestTypeSystem system = new TestTypeSystemBuilder(JsonTypeSystem.INSTANCE)
     .atom("Decimal")
     .atom("CurrencyCode")
-    .atom("Scalar").constructorBuilder().positional().min(2).build()
+    .atom("Scalar").positionalPattern().minParams(2)
     .build();
 
 system.assertThat("Scalar<Decimal, 'USD'>").term(0).satisfies("Decimal");
@@ -117,12 +111,11 @@ system.assertThat("Scalar<Decimal, 'USD'>").term(1).satisfies("'USD'");
 
 ```java
 TestTypeSystem system = new TestTypeSystemBuilder(JsonTypeSystem.INSTANCE)
-    .atom("Object").constructorBuilder().objectPattern().build()
-    .typeAlias("QuotedAlias", "'Some Quoted Name'")
-    .typeAtom("Some Quoted Name")
+    .atom("SomeQuotedName")
+    .typeAlias("QuotedAlias", "'SomeQuotedName'")
     .build();
 
-system.assertThat("Object<'1': Int, 'property with spaces': String>")
+system.assertThat("Object<'1': Int, 'name': String>")
     .term("'1'").satisfies("Int")
-    .term("property with spaces").satisfies("String");
+    .term("'name'").satisfies("String");
 ```

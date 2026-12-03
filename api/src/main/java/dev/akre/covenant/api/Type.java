@@ -21,6 +21,10 @@ public interface Type {
         return attributes().contains(TypeAttribute.NUMERIC_SEMANTICS);
     }
 
+    default boolean isInteger() {
+        return attributes().contains(TypeAttribute.INTEGER_SEMANTICS);
+    }
+
     default boolean isString() {
         return attributes().contains(TypeAttribute.STRING_SEMANTICS);
     }

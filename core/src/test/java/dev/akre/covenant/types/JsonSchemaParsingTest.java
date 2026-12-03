@@ -70,10 +70,24 @@ public class JsonSchemaParsingTest {
 
     @Test
     public void testAlgebraicParsing() throws Exception {
-        JsonNode schema = mapper.readTree("{\"anyOf\": [{\"type\": \"string\"}, {\"type\": \"integer\"}]}");
-        Type type = parser.parse(schema);
+        JsonNode anyOfSchema = mapper.readTree("{\"anyOf\": [{\"type\": \"string\"}, {\"type\": \"integer\"}]}");
+        system.assertThat(parser.parse(anyOfSchema)).isEquivalentTo("String | Int");
 
-        system.assertThat(type).isEquivalentTo("String | Int");
+        JsonNode oneOfSchema = mapper.readTree("{\"oneOf\": [{\"type\": \"string\"}, {\"type\": \"boolean\"}]}");
+        system.assertThat(parser.parse(oneOfSchema)).isEquivalentTo("String | Bool");
+
+        JsonNode allOfSchema = mapper.readTree("""
+            {
+              "allOf": [
+                {"type": "object", "properties": {"a": {"type": "integer"}}, "required": ["a"]},
+                {"type": "object", "properties": {"b": {"type": "string"}}, "required": ["b"]}
+              ]
+            }
+            """);
+        system.assertThat(parser.parse(allOfSchema)).isEquivalentTo("Object<a: Int, b: String, ...>");
+
+        JsonNode notSchema = mapper.readTree("{\"not\": {\"type\": \"null\"}}");
+        system.assertThat(parser.parse(notSchema)).isEquivalentTo("~Null");
     }
 
     @Test

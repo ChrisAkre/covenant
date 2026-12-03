@@ -1,8 +1,10 @@
 package dev.akre.covenant.types;
 
+import dev.akre.covenant.api.TypeAttribute;
 import dev.akre.covenant.types.parser.Parser;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.Collection;
 import java.util.Objects;
 import java.util.Set;
@@ -36,6 +38,9 @@ public record NumberConstraint(Operator operator, BigDecimal value) implements V
 
     @Override
     public Collection<TypeDef> prune(AbstractTypeSystem system, TypeDef def) {
+        if (def instanceof NominalDef nominal && hasIntegerSemantics(system, nominal)) {
+            return pruneAgainstInteger(nominal);
+        }
         if (!(def instanceof NumberConstraint other)) return null;
         if (this.equals(other)) return Set.of(this);
 
@@ -44,7 +49,65 @@ public record NumberConstraint(Operator operator, BigDecimal value) implements V
         if (this.operator.isDisjoint(other.operator, this.value, other.value)) {
             return Set.of();
         }
+
+        if (this.value.compareTo(other.value) == 0) {
+            if ((this.operator == Operator.GTE && other.operator == Operator.LTE)
+                    || (this.operator == Operator.LTE && other.operator == Operator.GTE)) {
+                return Set.of(new NumberConstraint(Operator.EQ, this.value));
+            }
+            if ((this.operator == Operator.GTE && other.operator == Operator.NEQ)
+                    || (this.operator == Operator.NEQ && other.operator == Operator.GTE)) {
+                return Set.of(new NumberConstraint(Operator.GT, this.value));
+            }
+            if ((this.operator == Operator.LTE && other.operator == Operator.NEQ)
+                    || (this.operator == Operator.NEQ && other.operator == Operator.LTE)) {
+                return Set.of(new NumberConstraint(Operator.LT, this.value));
+            }
+        }
+
         return null;
+    }
+
+    private Collection<TypeDef> pruneAgainstInteger(NominalDef nominal) {
+        return switch (operator) {
+            case EQ -> isIntegral(value) ? null : Set.of();
+            case NEQ -> isIntegral(value) ? null : Set.of(nominal);
+            case GT -> {
+                BigDecimal tightened = value.setScale(0, RoundingMode.FLOOR).add(BigDecimal.ONE);
+                yield Set.of(nominal, new NumberConstraint(Operator.GTE, tightened));
+            }
+            case GTE -> {
+                if (isIntegral(value)) {
+                    yield null;
+                }
+                BigDecimal tightened = value.setScale(0, RoundingMode.CEILING);
+                yield Set.of(nominal, new NumberConstraint(Operator.GTE, tightened));
+            }
+            case LT -> {
+                BigDecimal tightened = value.setScale(0, RoundingMode.CEILING).subtract(BigDecimal.ONE);
+                yield Set.of(nominal, new NumberConstraint(Operator.LTE, tightened));
+            }
+            case LTE -> {
+                if (isIntegral(value)) {
+                    yield null;
+                }
+                BigDecimal tightened = value.setScale(0, RoundingMode.FLOOR);
+                yield Set.of(nominal, new NumberConstraint(Operator.LTE, tightened));
+            }
+            default -> null;
+        };
+    }
+
+    private static boolean isIntegral(BigDecimal value) {
+        return value.remainder(BigDecimal.ONE).signum() == 0;
+    }
+
+    private static boolean hasIntegerSemantics(AbstractTypeSystem system, NominalDef nominal) {
+        if (nominal.attributes().contains(TypeAttribute.INTEGER_SEMANTICS)) {
+            return true;
+        }
+        return nominal.parents(system).stream()
+                .anyMatch(p -> p instanceof NominalDef pn && hasIntegerSemantics(system, pn));
     }
 
     @Override

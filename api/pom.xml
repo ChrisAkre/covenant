@@ -8,7 +8,7 @@
     </parent>
 
     <artifactId>typesystem-api</artifactId>
-    <name>Convenant Type System API</name>
+    <name>Covenant Type System API</name>
     <description>A Pure, Stateless Type Engine for Expression-Oriented Languages</description>
 
     <dependencies>
