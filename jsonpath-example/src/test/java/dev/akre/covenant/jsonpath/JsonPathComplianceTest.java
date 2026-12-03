@@ -1,16 +1,9 @@
 package dev.akre.covenant.jsonpath;
 
+import dev.akre.covenant.api.BoundOp;
 import dev.akre.covenant.api.Type;
 import dev.akre.covenant.api.TypeParameter;
-import dev.akre.covenant.types.AbstractTypeSystem;
-import dev.akre.covenant.types.BooleanConstraint;
-import dev.akre.covenant.types.GenericTypeDef;
-import dev.akre.covenant.types.NumberConstraint;
-import dev.akre.covenant.types.OwnedTypeDef;
-import dev.akre.covenant.types.StringConstraint;
-import dev.akre.covenant.types.TypeDef;
-import dev.akre.covenant.types.TypeDefParam;
-import dev.akre.covenant.types.ValueConstraint;
+import dev.akre.covenant.api.TypeSystem;
 import org.junit.jupiter.api.Named;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -39,7 +32,7 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 public class JsonPathComplianceTest {
 
-    private static final AbstractTypeSystem SYSTEM = JsonPathTypeSystem.INSTANCE;
+    private static final TypeSystem SYSTEM = JsonPathTypeSystem.INSTANCE;
     private static final JsonPathCovenantChecker CHECKER = new JsonPathCovenantChecker(true);
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
@@ -121,21 +114,9 @@ public class JsonPathComplianceTest {
     }
 
     private Type extractNodelistElementType(Type inferred) {
-        TypeDef raw = ((OwnedTypeDef) inferred).def();
-        if (raw instanceof GenericTypeDef gen && gen.template().name().equals("Nodelist")) {
-            if (gen.parameters().isEmpty()) {
-                return SYSTEM.bottom();
-            }
-            Type union = SYSTEM.bottom();
-            for (TypeDefParam tp : gen.parameters()) {
-                Type t = SYSTEM.wrap(tp.type());
-                if (!t.isBottom()) {
-                    union = union.isBottom() ? t : union.union(t);
-                }
-            }
-            return union;
-        }
-        return inferred;
+        return inferred.asArray()
+                .map(Type.ArrayView::elementUnion)
+                .orElse(inferred);
     }
 
     /**
@@ -146,21 +127,20 @@ public class JsonPathComplianceTest {
      */
     private Type jsonNodeToType(JsonNode node, boolean exact) {
         if (node == null || node.isNull()) {
-            return SYSTEM.type("Null");
+            return SYSTEM.nil();
         }
         if (node.isBoolean()) {
-            Type base = SYSTEM.type("Bool");
             if (!exact) {
-                return base;
+                return SYSTEM.type("Bool");
             }
-            return base.intersect(SYSTEM.wrap(new BooleanConstraint(ValueConstraint.Operator.EQ, node.asBoolean())));
+            return SYSTEM.literal(node.asBoolean());
         }
         if (node.isIntegralNumber()) {
             Type base = SYSTEM.type("Int");
             if (!exact) {
                 return base;
             }
-            return base.intersect(SYSTEM.wrap(new NumberConstraint(ValueConstraint.Operator.EQ, node.decimalValue())));
+            return base.intersect(SYSTEM.numericBound(BoundOp.EQ, node.decimalValue()));
         }
         if (node.isFloatingPointNumber() || node.isNumber()) {
             Type base = SYSTEM.type("Float");
@@ -168,32 +148,30 @@ public class JsonPathComplianceTest {
                 return base;
             }
             BigDecimal dec = node.decimalValue();
-            return base.intersect(SYSTEM.wrap(new NumberConstraint(ValueConstraint.Operator.EQ, dec)));
+            return base.intersect(SYSTEM.numericBound(BoundOp.EQ, dec));
         }
         if (node.isString()) {
-            Type base = SYSTEM.type("String");
             if (!exact) {
-                return base;
+                return SYSTEM.type("String");
             }
-            return base.intersect(SYSTEM.wrap(new StringConstraint(ValueConstraint.Operator.EQ, node.asString())));
+            return SYSTEM.literal(node.asString());
         }
         if (node.isArray()) {
             if (node.isEmpty()) {
                 return SYSTEM.template("Array").construct(List.of());
             }
             if (exact) {
-                List<TypeParameter> params = new ArrayList<>(node.size());
+                List<Type> elements = new ArrayList<>(node.size());
                 for (int i = 0; i < node.size(); i++) {
-                    params.add(new TypeParameter.Positional(jsonNodeToType(node.get(i), true), i, false));
+                    elements.add(jsonNodeToType(node.get(i), true));
                 }
-                return SYSTEM.template("Array").construct(params);
+                return SYSTEM.tuple(elements);
             } else {
-                Type elemUnion = SYSTEM.bottom();
+                List<Type> elemTypes = new ArrayList<>();
                 for (JsonNode elem : node) {
-                    Type elemType = jsonNodeToType(elem, false);
-                    elemUnion = elemUnion.isBottom() ? elemType : elemUnion.union(elemType);
+                    elemTypes.add(jsonNodeToType(elem, false));
                 }
-                return SYSTEM.template("Array").construct(List.of(new TypeParameter.Positional(elemUnion, 0, true)));
+                return SYSTEM.array(SYSTEM.unionAll(elemTypes));
             }
         }
         if (node.isObject()) {
@@ -201,7 +179,7 @@ public class JsonPathComplianceTest {
             for (Map.Entry<String, JsonNode> entry : node.properties()) {
                 params.add(new TypeParameter.Named(jsonNodeToType(entry.getValue(), exact), entry.getKey(), false));
             }
-            return SYSTEM.template("Object").construct(params);
+            return SYSTEM.object(params);
         }
         return SYSTEM.top();
     }

@@ -1,5 +1,6 @@
 package dev.akre.covenant.types;
 
+import dev.akre.covenant.api.TypeParseException;
 import dev.akre.covenant.types.parser.*;
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -16,16 +17,26 @@ public final class TypeParser {
 
 
     public TypeExpr parse(String expression) {
-            Parser.InputState state = Lexer.tokenize(expression);
-            Parser.Result<TypeExpr> result = expression(0).parse(state);
-            if (result instanceof Parser.Success<TypeExpr>(TypeExpr value, Parser.InputState remaining)) {
-                if (!remaining.isEndOfInput()) {
-                    Parser.Token t = remaining.head();
-                    throw new IllegalArgumentException("Unexpected token at position " + t.position() + ": '" + t.value() + "'");
-                }
-                return value;
+        if (expression == null) {
+            throw new TypeParseException("Expression must not be null", null, -1);
+        }
+        Parser.InputState state = Lexer.tokenize(expression);
+        Parser.Result<TypeExpr> result = expression(0).parse(state);
+        if (result instanceof Parser.Success<TypeExpr>(TypeExpr value, Parser.InputState remaining)) {
+            if (!remaining.isEndOfInput()) {
+                Parser.Token t = remaining.head();
+                throw new TypeParseException(
+                        "Unexpected token at position " + t.position() + ": '" + t.value() + "'",
+                        expression,
+                        t.position());
             }
-            throw new IllegalArgumentException(((Parser.Failure<TypeExpr>) result).message() + " at position " + result.remaining().head().position());
+            return value;
+        }
+        int pos = result.remaining().head().position();
+        throw new TypeParseException(
+                ((Parser.Failure<TypeExpr>) result).message() + " at position " + pos,
+                expression,
+                pos);
     }
 
     private Parser<TypeExpr> expression(int minBindingPower) {

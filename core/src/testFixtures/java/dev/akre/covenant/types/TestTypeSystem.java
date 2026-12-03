@@ -230,6 +230,10 @@ public class TestTypeSystem implements AbstractTypeSystem {
             return new TypeAssertion(unwrap(TypeUtilities.concatGenericTypes(wrap(subject), typeExpression(s))));
         }
 
+        public TypeAssertion concat(Type other) {
+            return new TypeAssertion(unwrap(TypeUtilities.concatGenericTypes(wrap(subject), other)));
+        }
+
         public TypeAssertion concat(Type.GenericType other) {
             return new TypeAssertion(unwrap(TypeUtilities.concatGenericTypes(wrap(subject), other)));
         }
