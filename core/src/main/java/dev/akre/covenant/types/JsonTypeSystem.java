@@ -26,6 +26,7 @@ public final class JsonTypeSystem {
             .atom("Float")
             .satisfies("Number")
             .atom("Int")
+            .asInteger()
             .satisfies("Number")
             .satisfies("Float")
             .atom("Array")
