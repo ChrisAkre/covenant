@@ -7,7 +7,6 @@ import static java.util.Optional.*;
 import dev.akre.covenant.api.BoundOp;
 import dev.akre.covenant.api.Type;
 import dev.akre.covenant.api.TypeParameter;
-import dev.akre.covenant.api.TypeSession;
 import dev.akre.covenant.api.TypeSystem;
 import dev.akre.covenant.api.TypeSystemException;
 import dev.akre.covenant.api.TypeValidationException;
@@ -56,16 +55,10 @@ public interface AbstractTypeSystem extends TypeSystem {
     }
 
     /**
-     * Returns the root {@link AbstractTypeSystem} owning base definitions (self for standalone systems,
-     * parent's root for scoped {@link TypeSession}s).
+     * Returns the root {@link AbstractTypeSystem} owning base definitions.
      */
     default AbstractTypeSystem rootSystem() {
         return this;
-    }
-
-    @Override
-    default TypeSession newSession() {
-        return new DefaultTypeSession(this);
     }
 
     /**
@@ -324,47 +317,37 @@ public interface AbstractTypeSystem extends TypeSystem {
     // --- Programmatic Literals & Built-in Constraint Factories ---
 
     @Override
-    default Type literal(String value) {
+    default Type literal(Type baseType, String value) {
+        Objects.requireNonNull(baseType, "baseType must not be null");
         Objects.requireNonNull(value, "value must not be null");
-        ValueConstraint constraint = new StringConstraint(ValueConstraint.Operator.EQ, value);
-        return wrap(find("String")
-                .map(base -> intersectDef(unwrap(base), constraint))
-                .orElse(constraint));
+        return wrap(intersectDef(unwrap(baseType), new StringConstraint(ValueConstraint.Operator.EQ, value)));
     }
 
     @Override
-    default Type literal(long value) {
-        ValueConstraint constraint = new NumberConstraint(ValueConstraint.Operator.EQ, BigDecimal.valueOf(value));
-        return wrap(find("Int")
-                .or(() -> find("Number"))
-                .map(base -> intersectDef(unwrap(base), constraint))
-                .orElse(constraint));
+    default Type literal(Type baseType, long value) {
+        Objects.requireNonNull(baseType, "baseType must not be null");
+        return wrap(intersectDef(
+                unwrap(baseType), new NumberConstraint(ValueConstraint.Operator.EQ, BigDecimal.valueOf(value))));
     }
 
     @Override
-    default Type literal(double value) {
-        ValueConstraint constraint = new NumberConstraint(ValueConstraint.Operator.EQ, BigDecimal.valueOf(value));
-        return wrap(find("Float")
-                .or(() -> find("Number"))
-                .map(base -> intersectDef(unwrap(base), constraint))
-                .orElse(constraint));
+    default Type literal(Type baseType, double value) {
+        Objects.requireNonNull(baseType, "baseType must not be null");
+        return wrap(intersectDef(
+                unwrap(baseType), new NumberConstraint(ValueConstraint.Operator.EQ, BigDecimal.valueOf(value))));
     }
 
     @Override
-    default Type literal(BigDecimal value) {
+    default Type literal(Type baseType, BigDecimal value) {
+        Objects.requireNonNull(baseType, "baseType must not be null");
         Objects.requireNonNull(value, "value must not be null");
-        ValueConstraint constraint = new NumberConstraint(ValueConstraint.Operator.EQ, value);
-        return wrap(find("Number")
-                .map(base -> intersectDef(unwrap(base), constraint))
-                .orElse(constraint));
+        return wrap(intersectDef(unwrap(baseType), new NumberConstraint(ValueConstraint.Operator.EQ, value)));
     }
 
     @Override
-    default Type literal(boolean value) {
-        ValueConstraint constraint = new BooleanConstraint(ValueConstraint.Operator.EQ, value);
-        return wrap(find("Bool")
-                .map(base -> intersectDef(unwrap(base), constraint))
-                .orElse(constraint));
+    default Type literal(Type baseType, boolean value) {
+        Objects.requireNonNull(baseType, "baseType must not be null");
+        return wrap(intersectDef(unwrap(baseType), new BooleanConstraint(ValueConstraint.Operator.EQ, value)));
     }
 
     @Override

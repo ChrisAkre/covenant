@@ -1,10 +1,11 @@
 package dev.akre.covenant.example;
 
+import dev.akre.covenant.api.JsonTypeSystem;
 import dev.akre.covenant.api.TypeSystem;
 import dev.akre.covenant.api.TypeSystems;
 
 public class JavaSubscriptTypeSystem {
-    public static final TypeSystem INSTANCE = TypeSystems.builder(TypeSystems.json())
+    public static final TypeSystem INSTANCE = TypeSystems.builder(JsonTypeSystem.INSTANCE)
             // Relational / Equality Operators
             .functionAlias("strictEq", "<T>(T, T) -> Bool")
             .functionAlias("gt", "(Number, Number) -> Bool", "(String, String) -> Bool")

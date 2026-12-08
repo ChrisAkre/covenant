@@ -147,14 +147,6 @@ public sealed class OwnedTypeDef implements Type
         return system.isAssignableTo(other, this);
     }
 
-    @Override
-    public boolean isSubtypeOf(Type supertype) {
-        if (supertype instanceof OwnedTypeDef o && o.system.rootSystem() == this.system.rootSystem()) {
-            return system.satisfies(this.def, o.def);
-        }
-        return false;
-    }
-
     public boolean equivalentTo(OwnedTypeDef other) {
         return isEquivalentTo(other);
     }

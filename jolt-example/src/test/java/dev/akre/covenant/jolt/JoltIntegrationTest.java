@@ -1,8 +1,8 @@
 package dev.akre.covenant.jolt;
 
 import dev.akre.covenant.api.JsonSchemaParser;
+import dev.akre.covenant.api.JsonTypeSystem;
 import dev.akre.covenant.api.Type;
-import dev.akre.covenant.api.TypeSystems;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -25,7 +25,7 @@ public class JoltIntegrationTest {
 
     @BeforeEach
     public void setup() {
-        jsonParser = new JsonSchemaParser(TypeSystems.json());
+        jsonParser = new JsonSchemaParser(JsonTypeSystem.INSTANCE);
         mapper = JsonMapper.builder()
                 .enable(JsonReadFeature.ALLOW_JAVA_COMMENTS)
                 .build();
@@ -69,7 +69,7 @@ public class JoltIntegrationTest {
         Type inputSchema = jsonParser.parse(inputSchemaNode);
         Type expectedSchema = jsonParser.parse(expectedSchemaNode);
 
-        JoltCovenantChecker checker = new JoltCovenantChecker(TypeSystems.json());
+        JoltCovenantChecker checker = new JoltCovenantChecker(JsonTypeSystem.INSTANCE);
         Type inferred = checker.infer(inputSchema, specNode);
         boolean result = expectedSchema.isAssignableFrom(inferred);
 

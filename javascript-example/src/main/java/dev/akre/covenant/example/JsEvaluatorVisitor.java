@@ -253,13 +253,13 @@ public class JsEvaluatorVisitor extends JSBaseVisitor<Type> {
         if (ctx.StringLiteral() != null) {
             String text = ctx.StringLiteral().getText();
             String val = text.substring(1, text.length() - 1); // remove quotes
-            return system.literal(val);
+            return system.literal(system.type("String"), val);
         } else if (ctx.NumberLiteral() != null) {
             BigDecimal val = new BigDecimal(ctx.NumberLiteral().getText());
-            return system.literal(val);
+            return system.literal(system.type("Number"), val);
         } else if (ctx.BooleanLiteral() != null) {
             boolean val = Boolean.parseBoolean(ctx.BooleanLiteral().getText());
-            return system.literal(val);
+            return system.literal(system.type("Bool"), val);
         } else if (ctx.NullLiteral() != null) {
             return system.type("Null");
         }

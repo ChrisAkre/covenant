@@ -1,10 +1,11 @@
 package dev.akre.covenant.jsonpath;
 
+import dev.akre.covenant.api.JsonTypeSystem;
 import dev.akre.covenant.api.TypeSystem;
 import dev.akre.covenant.api.TypeSystems;
 
 public class JsonPathTypeSystem {
-    public static final TypeSystem INSTANCE = TypeSystems.builder(TypeSystems.json())
+    public static final TypeSystem INSTANCE = TypeSystems.builder(JsonTypeSystem.INSTANCE)
             // Nodelist generic wrapper
             .atom("Nodelist")
             .arrayPattern()

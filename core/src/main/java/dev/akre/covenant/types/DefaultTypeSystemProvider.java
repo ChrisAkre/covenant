@@ -22,14 +22,4 @@ public final class DefaultTypeSystemProvider implements TypeSystemProvider {
         }
         throw new TypeValidationException("Unsupported TypeSystem implementation: " + base);
     }
-
-    @Override
-    public TypeSystem json() {
-        return JsonTypeSystem.INSTANCE;
-    }
-
-    @Override
-    public TypeSystem java() {
-        return JavaTypeSystem.INSTANCE;
-    }
 }

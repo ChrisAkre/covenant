@@ -16,13 +16,13 @@ import java.util.Set;
 public class JsonSchemaParser {
 
     private static final List<String> REQUIRED_JSON_TYPES = List.of(
-            "top", "bottom", "Null", "Any", "Bool", "String", "Symbol",
+            "top", "bottom", "Null", "Any", "Bool", "String",
             "Number", "Float", "Int", "Array", "Object");
 
     private final TypeSystem system;
 
     public JsonSchemaParser() {
-        this(TypeSystems.json());
+        this(JsonTypeSystem.INSTANCE);
     }
 
     public JsonSchemaParser(TypeSystem system) {
@@ -114,13 +114,11 @@ public class JsonSchemaParser {
             List<Type> members = new ArrayList<>();
             for (JsonNode member : schema.get("enum")) {
                 if (member.isString()) {
-                    members.add(system.literal(member.asString()));
+                    members.add(system.literal(system.type("String"), member.asString()));
                 } else if (member.isNumber()) {
-                    members.add(system.intersect(
-                            system.type("Number"),
-                            system.numericBound(BoundOp.EQ, member.decimalValue())));
+                    members.add(system.literal(system.type("Number"), member.decimalValue()));
                 } else if (member.isBoolean()) {
-                    members.add(system.literal(member.asBoolean()));
+                    members.add(system.literal(system.type("Bool"), member.asBoolean()));
                 }
             }
             return system.unionAll(members);

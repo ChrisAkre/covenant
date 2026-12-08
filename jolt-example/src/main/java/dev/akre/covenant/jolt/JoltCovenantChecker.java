@@ -514,9 +514,10 @@ public class JoltCovenantChecker {
             return branches;
         }
         if ("Bool".equals(type.nominalName().orElse(null)) && type.literalValue().isEmpty()) {
+            Type boolType = typeSystem.type("Bool");
             return List.of(
-                    typeSystem.literal(true),
-                    typeSystem.literal(false));
+                    typeSystem.literal(boolType, true),
+                    typeSystem.literal(boolType, false));
         }
         return List.of(type);
     }
@@ -564,7 +565,7 @@ public class JoltCovenantChecker {
         
         if (match != null) {
             String val = match.getRawKey();
-            Type valType = typeSystem.literal(val);
+            Type valType = typeSystem.literal(typeSystem.type("String"), val);
             List<EvaluationFrame> nextStack = new ArrayList<>(frameStack);
             // Hash match should push the literal value into the frame
             nextStack.add(new EvaluationFrame(currentType, new String[]{val}));
@@ -599,10 +600,10 @@ public class JoltCovenantChecker {
             if (s.matches("-?\\d+(\\.\\d+)?") || s.equals("true") || s.equals("false")) {
                 return typeSystem.expression(s);
             }
-            return typeSystem.literal(s);
+            return typeSystem.literal(typeSystem.type("String"), s);
         }
         if (obj instanceof Boolean b) {
-            return typeSystem.literal(b);
+            return typeSystem.literal(typeSystem.type("Bool"), b);
         }
         if (obj instanceof Number n) {
             return typeSystem.expression(n.toString());

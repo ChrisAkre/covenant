@@ -416,7 +416,7 @@ public class JsonPathEvaluatorVisitor extends JsonPathBaseVisitor<Type> {
             } else if (lit.TRUE() != null || lit.FALSE() != null) {
                 if (typeSystem.type("Bool").isAssignableFrom(member)) {
                     boolean otherVal = lit.FALSE() != null;
-                    narrowed = member.intersect(typeSystem.literal(otherVal));
+                    narrowed = member.intersect(typeSystem.literal(typeSystem.type("Bool"), otherVal));
                 } else {
                     narrowed = member;
                 }
@@ -484,17 +484,17 @@ public class JsonPathEvaluatorVisitor extends JsonPathBaseVisitor<Type> {
         if (lit.number() != null) {
             BigDecimal val = new BigDecimal(lit.number().getText());
             // Use Number (not Int/Float) because RFC 9535 treats 1 == 1.0 as true
-            return typeSystem.literal(val);
+            return typeSystem.literal(typeSystem.type("Number"), val);
         }
         if (lit.STRING_LITERAL() != null) {
             String val = unescapeStringLiteral(lit.STRING_LITERAL().getText());
-            return typeSystem.literal(val);
+            return typeSystem.literal(typeSystem.type("String"), val);
         }
         if (lit.TRUE() != null) {
-            return typeSystem.literal(true);
+            return typeSystem.literal(typeSystem.type("Bool"), true);
         }
         if (lit.FALSE() != null) {
-            return typeSystem.literal(false);
+            return typeSystem.literal(typeSystem.type("Bool"), false);
         }
         if (lit.NULL() != null) {
             return typeSystem.nil();

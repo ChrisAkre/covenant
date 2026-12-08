@@ -18,14 +18,4 @@ public interface TypeSystemProvider {
      * @return a new {@link TypeSystemBuilder} seeded with {@code base}.
      */
     TypeSystemBuilder builder(TypeSystem base);
-
-    /**
-     * @return the shared standard JSON {@link TypeSystem}.
-     */
-    TypeSystem json();
-
-    /**
-     * @return the shared standard Java {@link TypeSystem}.
-     */
-    TypeSystem java();
 }
