@@ -66,7 +66,7 @@ public interface Type {
     boolean isPrimitive();
 
     /**
-     * Legacy assignability check: returns {@code true} if {@code other} is non-bottom and a subtype of {@code this}.
+     * Inhabited assignability check: returns {@code true} if {@code other} is non-bottom and a subtype of {@code this}.
      *
      * @param other another type to check assignability from.
      * @return {@code true} if {@code other} is assignable to this type.
@@ -74,24 +74,10 @@ public interface Type {
     boolean isAssignableFrom(Type other);
 
     /**
-     * @return {@code true} if this type is non-bottom and assignable to {@code other}.
+     * Inhabited assignability check: returns {@code true} if this type is non-bottom and assignable to {@code other}.
      */
     default boolean isAssignableTo(Type other) {
         return other.isAssignableFrom(this);
-    }
-
-    /**
-     * Semantic subtyping relation ({@code this <: supertype}), including {@code bottom <: T} for all {@code T}.
-     */
-    default boolean isSubtypeOf(Type supertype) {
-        return isBottom() || supertype.isAssignableFrom(this);
-    }
-
-    /**
-     * Semantic supertype relation ({@code subtype <: this}).
-     */
-    default boolean isSupertypeOf(Type subtype) {
-        return subtype.isSubtypeOf(this);
     }
 
     /**

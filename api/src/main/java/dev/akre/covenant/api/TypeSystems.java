@@ -56,18 +56,4 @@ public final class TypeSystems {
         Objects.requireNonNull(base, "base type system must not be null");
         return provider().builder(base);
     }
-
-    /**
-     * @return the standard JSON {@link TypeSystem}.
-     */
-    public static TypeSystem json() {
-        return provider().json();
-    }
-
-    /**
-     * @return the standard Java {@link TypeSystem}.
-     */
-    public static TypeSystem java() {
-        return provider().java();
-    }
 }

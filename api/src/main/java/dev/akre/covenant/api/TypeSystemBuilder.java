@@ -9,9 +9,7 @@ public interface TypeSystemBuilder {
      * Copies all atom, template, alias, function, and custom constraint definitions from an
      * existing {@link TypeSystem} into this builder.
      */
-    default TypeSystemBuilder extend(TypeSystem base) {
-        return this;
-    }
+    TypeSystemBuilder extend(TypeSystem base);
 
     /**
      * Registers a new atomic type identity.
@@ -39,20 +37,11 @@ public interface TypeSystemBuilder {
     TypeSystemBuilder supportsNumericBounds();
 
     /**
-     * Alias for {@link #supportsNumericBounds()}.
-     */
-    default TypeSystemBuilder asNumeric() {
-        return supportsNumericBounds();
-    }
-
-    /**
      * Opts the current atom into integral numeric constraint enforcement.
      *
      * @return this builder.
      */
-    default TypeSystemBuilder asInteger() {
-        return this;
-    }
+    TypeSystemBuilder asInteger();
 
     /**
      * Opts the current atom into textual length constraint capabilities.
@@ -60,56 +49,25 @@ public interface TypeSystemBuilder {
     TypeSystemBuilder supportsTextualBounds();
 
     /**
-     * Alias for {@link #supportsTextualBounds()}.
-     */
-    default TypeSystemBuilder asString() {
-        return supportsTextualBounds();
-    }
-
-    /**
      * Opts the current atom into boolean domain semantics ({@code true} / {@code false}).
      */
-    default TypeSystemBuilder asBoolean() {
-        return this;
-    }
+    TypeSystemBuilder asBoolean();
 
     /**
      * Marks the current atom as abstract so its sub-universe is partitioned by its subtypes or
      * {@link #closedDomain(String...)}.
      */
-    default TypeSystemBuilder asAbstract() {
-        return this;
-    }
-
-    /**
-     * Declares that the current atom satisfies the requirements of the specified parent.
-     */
-    TypeSystemBuilder satisfies(String parent);
+    TypeSystemBuilder asAbstract();
 
     /**
      * Declares that the current atom satisfies all specified parents.
      */
-    default TypeSystemBuilder satisfies(String... parents) {
-        for (String parent : parents) {
-            satisfies(parent);
-        }
-        return this;
-    }
-
-    /**
-     * Declares that the current atom is satisfied by the specified child.
-     */
-    TypeSystemBuilder satisfiedBy(String childName);
+    TypeSystemBuilder satisfies(String... parents);
 
     /**
      * Declares that the current atom is satisfied by all specified children.
      */
-    default TypeSystemBuilder satisfiedBy(String... children) {
-        for (String child : children) {
-            satisfiedBy(child);
-        }
-        return this;
-    }
+    TypeSystemBuilder satisfiedBy(String... children);
 
     /**
      * Restricts the current atom to a closed domain of member type expressions
@@ -118,9 +76,7 @@ public interface TypeSystemBuilder {
      * @param expressions member expressions defining the exhaustive domain of this atom.
      * @return this builder.
      */
-    default TypeSystemBuilder closedDomain(String... expressions) {
-        return this;
-    }
+    TypeSystemBuilder closedDomain(String... expressions);
 
     /**
      * Configures the current atom with a positional parameter constructor pattern.
@@ -155,9 +111,7 @@ public interface TypeSystemBuilder {
     /**
      * Registers a custom constraint parser (kept as an opaque Java hook).
      */
-    default TypeSystemBuilder registerConstraint(Object parser) {
-        return this;
-    }
+    TypeSystemBuilder registerConstraint(Object parser);
 
     /**
      * Registers an overloaded function alias with one or more signatures.

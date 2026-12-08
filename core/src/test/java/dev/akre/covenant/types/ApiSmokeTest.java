@@ -6,11 +6,9 @@ import dev.akre.covenant.api.BoundOp;
 import dev.akre.covenant.api.JsonSchemaParser;
 import dev.akre.covenant.api.PropertyPresence;
 import dev.akre.covenant.api.Type;
-import dev.akre.covenant.api.TypeParseException;
 import dev.akre.covenant.api.TypeParameter;
-import dev.akre.covenant.api.TypeSession;
+import dev.akre.covenant.api.TypeParseException;
 import dev.akre.covenant.api.TypeSystem;
-import dev.akre.covenant.api.TypeSystemException;
 import dev.akre.covenant.api.TypeSystems;
 import dev.akre.covenant.api.TypeValidationException;
 import org.junit.jupiter.api.Test;
@@ -23,7 +21,7 @@ public class ApiSmokeTest {
 
     @Test
     public void testApiInterfaces() {
-        TypeSystem ts = TypeSystems.json();
+        TypeSystem ts = dev.akre.covenant.api.JsonTypeSystem.INSTANCE;
 
         // Test Template lookup
         Type.TemplateType arrayTemplate = ts.template("Array");
@@ -62,7 +60,7 @@ public class ApiSmokeTest {
 
     @Test
     public void testObjectConstruction() {
-        TypeSystem ts = TypeSystems.json();
+        TypeSystem ts = dev.akre.covenant.api.JsonTypeSystem.INSTANCE;
         Type.TemplateType objectTemplate = ts.template("Object");
         Type stringType = ts.type("String");
         Type intType = ts.type("Int");
@@ -92,7 +90,7 @@ public class ApiSmokeTest {
 
     @Test
     public void testSetOperations() {
-        TypeSystem ts = TypeSystems.json();
+        TypeSystem ts = dev.akre.covenant.api.JsonTypeSystem.INSTANCE;
         Type stringType = ts.type("String");
         Type intType = ts.type("Int");
         Type nullType = ts.type("Null");
@@ -119,10 +117,8 @@ public class ApiSmokeTest {
 
     @Test
     public void testServiceLoaderBuildersAndPresets() {
-        TypeSystem json = TypeSystems.json();
-        TypeSystem java = TypeSystems.java();
-        assertNotNull(json.find("Symbol").orElse(null));
-        assertNotNull(java.find("java.lang.Object").orElse(null));
+        TypeSystem json = dev.akre.covenant.api.JsonTypeSystem.INSTANCE;
+        assertNotNull(json.find("String").orElse(null));
 
         TypeSystem extended = TypeSystems.builder(json)
                 .functionAlias("id", "<T>(T) -> T")
@@ -134,26 +130,28 @@ public class ApiSmokeTest {
         TypeSystem custom = TypeSystems.builder()
                 .atom("Top").asTop()
                 .atom("Bot").asBottom()
+                .atom("Utf8").supportsTextualBounds()
                 .atom("Item").asAbstract().closedDomain("'a'", "'b'")
                 .build();
         assertTrue(custom.type("Top").isTop());
         assertTrue(custom.type("Bot").isBottom());
         assertTrue(custom.type("Item").isAbstract());
-        assertTrue(custom.type("Item").isSubtypeOf(custom.symbol("a").union(custom.symbol("b"))));
+        assertTrue(custom.type("Item").isAssignableTo(custom.symbol("a").union(custom.symbol("b"))));
+        assertTrue(custom.literal(custom.type("Utf8"), "hello").isAssignableTo(custom.type("Utf8")));
     }
 
     @Test
     public void testSemanticPredicatesAndSubInterfaceIsolation() {
-        TypeSystem ts = TypeSystems.json();
+        TypeSystem ts = dev.akre.covenant.api.JsonTypeSystem.INSTANCE;
         Type intType = ts.type("Int");
         Type numType = ts.type("Number");
         Type strType = ts.type("String");
         Type bottom = ts.bottom();
 
         assertTrue(intType.isInteger());
-        assertTrue(intType.isSubtypeOf(numType));
-        assertTrue(numType.isSupertypeOf(intType));
-        assertTrue(bottom.isSubtypeOf(strType));
+        assertTrue(intType.isAssignableTo(numType));
+        assertTrue(numType.isAssignableFrom(intType));
+        assertFalse(bottom.isAssignableTo(strType));
         assertFalse(strType.isAssignableFrom(bottom));
         assertTrue(intType.isDisjointFrom(strType));
         assertFalse(intType.isDisjointFrom(numType));
@@ -163,25 +161,30 @@ public class ApiSmokeTest {
 
     @Test
     public void testProgrammaticFactoriesAndBulkCombinators() {
-        TypeSystem ts = TypeSystems.json();
+        TypeSystem ts = dev.akre.covenant.api.JsonTypeSystem.INSTANCE;
+        Type strType = ts.type("String");
+        Type intType = ts.type("Int");
+        Type fltType = ts.type("Float");
+        Type numType = ts.type("Number");
+        Type boolType = ts.type("Bool");
 
-        Type strLit = ts.literal("fiction");
+        Type strLit = ts.literal(strType, "fiction");
         assertTrue(strLit.isEquivalentTo(ts.expression("String & \"fiction\"")));
         assertTrue(strLit.isString());
         assertEquals("fiction", strLit.literalValue().orElseThrow());
 
-        Type intLit = ts.literal(42L);
+        Type intLit = ts.literal(intType, 42L);
         assertTrue(intLit.isEquivalentTo(ts.expression("Int & eq 42")));
         assertTrue(intLit.isInteger());
         assertEquals("42", intLit.literalValue().orElseThrow());
 
-        Type dblLit = ts.literal(3.5);
+        Type dblLit = ts.literal(fltType, 3.5);
         assertTrue(dblLit.isEquivalentTo(ts.expression("Float & eq 3.5")));
 
-        Type decLit = ts.literal(new BigDecimal("10"));
+        Type decLit = ts.literal(numType, new BigDecimal("10"));
         assertTrue(decLit.isEquivalentTo(ts.expression("Number & eq 10")));
 
-        Type boolLit = ts.literal(true);
+        Type boolLit = ts.literal(boolType, true);
         assertTrue(boolLit.isEquivalentTo(ts.expression("true")));
         assertEquals("true", boolLit.literalValue().orElseThrow());
 
@@ -189,21 +192,21 @@ public class ApiSmokeTest {
         assertTrue(symLit.isEquivalentTo(ts.expression("'USD'")));
         assertEquals("USD", symLit.literalValue().orElseThrow());
 
-        Type boundedNum = ts.type("Number").intersect(ts.numericBound(BoundOp.GT, 10));
+        Type boundedNum = numType.intersect(ts.numericBound(BoundOp.GT, 10));
         assertTrue(boundedNum.isEquivalentTo(ts.expression("Number & gt 10")));
 
-        Type boundedStr = ts.type("String").intersect(ts.stringBound(BoundOp.LT, "m"));
+        Type boundedStr = strType.intersect(ts.stringBound(BoundOp.LT, "m"));
         assertTrue(boundedStr.isEquivalentTo(ts.expression("String & lt \"m\"")));
 
-        Type boolEqFalse = ts.type("Bool").intersect(ts.booleanBound(BoundOp.EQ, false));
-        assertTrue(boolEqFalse.isEquivalentTo(ts.literal(false)));
+        Type boolEqFalse = boolType.intersect(ts.booleanBound(BoundOp.EQ, false));
+        assertTrue(boolEqFalse.isEquivalentTo(ts.literal(boolType, false)));
 
-        Type regex = ts.type("String").intersect(ts.matching("^foo"));
+        Type regex = strType.intersect(ts.matching("^foo"));
         assertEquals("^foo", regex.regexPattern().orElseThrow());
-        assertTrue(regex.isDisjointFrom(ts.literal("bar")));
-        assertFalse(ts.type("String").intersect(ts.notMatching("^foo")).isDisjointFrom(ts.literal("bar")));
+        assertTrue(regex.isDisjointFrom(ts.literal(strType, "bar")));
+        assertFalse(strType.intersect(ts.notMatching("^foo")).isDisjointFrom(ts.literal(strType, "bar")));
 
-        Type shortStr = ts.type("String").intersect(ts.lengthBetween(2, 5));
+        Type shortStr = strType.intersect(ts.lengthBetween(2, 5));
         assertTrue(shortStr.isEquivalentTo(ts.expression("String & minlength 2 & maxlength 5")));
 
         Type emptyIntersection = ts.intersectAll(List.of());
@@ -211,15 +214,15 @@ public class ApiSmokeTest {
         Type emptyUnion = ts.unionAll(List.of());
         assertTrue(emptyUnion.isBottom());
 
-        TypeParameter varPos = TypeParameter.at(0, ts.type("Int"), true);
+        TypeParameter varPos = TypeParameter.at(0, intType, true);
         assertTrue(((TypeParameter.Positional) varPos).variadic());
         Type.GenericType varArray = ts.template("Array").construct(List.of(varPos));
-        assertTrue(varArray.isEquivalentTo(ts.array(ts.type("Int"))));
+        assertTrue(varArray.isEquivalentTo(ts.array(intType)));
     }
 
     @Test
-    public void testStructuralDecompositionViewsAndSession() throws Exception {
-        TypeSystem ts = TypeSystems.json();
+    public void testStructuralDecompositionViewsAndSchemaParser() throws Exception {
+        TypeSystem ts = dev.akre.covenant.api.JsonTypeSystem.INSTANCE;
 
         Type obj = ts.object(
                 TypeParameter.named("id", ts.type("Int")),
@@ -253,15 +256,5 @@ public class ApiSmokeTest {
         assertTrue(parsed.isEquivalentTo(ts.expression("String & minlength 3")));
         assertThrows(TypeValidationException.class, () -> new JsonSchemaParser(TypeSystems.builder().atom("Only").build()));
         assertThrows(TypeParseException.class, () -> ts.expression("String &"));
-
-        // Scoped TypeSession lifecycle
-        Type sessionLit;
-        TypeSession session = ts.newSession();
-        try (session) {
-            sessionLit = session.literal("hello");
-            assertTrue(session.intersect(obj.property("opt"), sessionLit).isEquivalentTo(sessionLit));
-        }
-        assertEquals("\"hello\"", sessionLit.repr());
-        assertThrows(TypeSystemException.class, () -> session.literal("world"));
     }
 }

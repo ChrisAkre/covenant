@@ -12,7 +12,7 @@ import java.util.Set;
 /**
  * The core engine that manages atoms, hierarchies, programmatic type construction, and type analysis.
  */
-public interface TypeSystem extends AutoCloseable {
+public interface TypeSystem {
 
     Type type(String name) throws NoSuchElementException;
 
@@ -40,15 +40,15 @@ public interface TypeSystem extends AutoCloseable {
 
     // --- Programmatic Literals & Symbols ---
 
-    Type literal(String value);
+    Type literal(Type baseType, String value);
 
-    Type literal(long value);
+    Type literal(Type baseType, long value);
 
-    Type literal(double value);
+    Type literal(Type baseType, double value);
 
-    Type literal(BigDecimal value);
+    Type literal(Type baseType, BigDecimal value);
 
-    Type literal(boolean value);
+    Type literal(Type baseType, boolean value);
 
     Type symbol(String symbol);
 
@@ -127,12 +127,4 @@ public interface TypeSystem extends AutoCloseable {
     default Type evaluate(String functionName, Type... args) {
         return typeFunction(functionName).evaluate(args);
     }
-
-    /**
-     * Opens a scoped evaluation session backed by this type system.
-     */
-    TypeSession newSession();
-
-    @Override
-    default void close() {}
 }

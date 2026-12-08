@@ -130,31 +130,20 @@ public class JsonPathComplianceTest {
             return SYSTEM.nil();
         }
         if (node.isBoolean()) {
-            if (!exact) {
-                return SYSTEM.type("Bool");
-            }
-            return SYSTEM.literal(node.asBoolean());
+            Type base = SYSTEM.type("Bool");
+            return exact ? SYSTEM.literal(base, node.asBoolean()) : base;
         }
         if (node.isIntegralNumber()) {
             Type base = SYSTEM.type("Int");
-            if (!exact) {
-                return base;
-            }
-            return base.intersect(SYSTEM.numericBound(BoundOp.EQ, node.decimalValue()));
+            return exact ? SYSTEM.literal(base, node.decimalValue()) : base;
         }
         if (node.isFloatingPointNumber() || node.isNumber()) {
             Type base = SYSTEM.type("Float");
-            if (!exact) {
-                return base;
-            }
-            BigDecimal dec = node.decimalValue();
-            return base.intersect(SYSTEM.numericBound(BoundOp.EQ, dec));
+            return exact ? SYSTEM.literal(base, node.decimalValue()) : base;
         }
         if (node.isString()) {
-            if (!exact) {
-                return SYSTEM.type("String");
-            }
-            return SYSTEM.literal(node.asString());
+            Type base = SYSTEM.type("String");
+            return exact ? SYSTEM.literal(base, node.asString()) : base;
         }
         if (node.isArray()) {
             if (node.isEmpty()) {

@@ -189,11 +189,6 @@ public abstract class AbstractTypeSystemBuilder<B extends AbstractTypeSystemBuil
     }
 
     @Override
-    public B asNumeric() {
-        return supportsNumericBounds();
-    }
-
-    @Override
     public B asInteger() {
         NominalDef updated = updateNominalDef(
                 this,
@@ -205,20 +200,7 @@ public abstract class AbstractTypeSystemBuilder<B extends AbstractTypeSystemBuil
         return self();
     }
 
-    @Override
-    public B asString() {
-        return supportsTextualBounds();
-    }
-
     // --- HIERARCHY ---
-
-    @Override
-    public B satisfies(String parent) {
-        requireLastType("satisfies()", NominalDef.class);
-        lastType = updateNominalDef(this, (NominalDef) lastType, Set.of(parent), null);
-        types.put(((NominalDef) lastType).name(), lastType);
-        return self();
-    }
 
     @Override
     public B satisfies(String... parent) {
@@ -227,18 +209,6 @@ public abstract class AbstractTypeSystemBuilder<B extends AbstractTypeSystemBuil
             lastType = updateNominalDef(this, (NominalDef) lastType, Set.of(p), null);
         }
         types.put(((NominalDef) lastType).name(), lastType);
-        return self();
-    }
-
-    @Override
-    public B satisfiedBy(String childName) {
-        NominalDef last = requireLastType("satisfies()", NominalDef.class);
-        TypeDef childDef = types.get(childName);
-        if (childDef instanceof NominalDef child) {
-            types.put(childName, updateNominalDef(this, child, Set.of(last.name()), null));
-        } else {
-            throw new IllegalStateException("Type " + childName + " not defined or is not a valid Atom or Template");
-        }
         return self();
     }
 
