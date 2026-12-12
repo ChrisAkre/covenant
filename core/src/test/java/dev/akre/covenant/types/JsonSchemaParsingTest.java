@@ -93,7 +93,7 @@ public class JsonSchemaParsingTest {
     @Test
     public void testEnforceDerivedSystem() {
         assertThrows(IllegalArgumentException.class, () -> {
-            AbstractTypeSystem nonDerived =
+            TypeEngine nonDerived =
                     new TypeSystemBuilderImpl().atom("String").build();
             new JsonSchemaParser(nonDerived);
         });

@@ -37,7 +37,7 @@ public record NumberConstraint(Operator operator, BigDecimal value) implements V
     }
 
     @Override
-    public Collection<TypeDef> prune(AbstractTypeSystem system, TypeDef def) {
+    public Collection<TypeDef> prune(TypeEngine system, TypeDef def) {
         if (def instanceof NominalDef nominal && hasIntegerSemantics(system, nominal)) {
             return pruneAgainstInteger(nominal);
         }
@@ -102,7 +102,7 @@ public record NumberConstraint(Operator operator, BigDecimal value) implements V
         return value.remainder(BigDecimal.ONE).signum() == 0;
     }
 
-    private static boolean hasIntegerSemantics(AbstractTypeSystem system, NominalDef nominal) {
+    private static boolean hasIntegerSemantics(TypeEngine system, NominalDef nominal) {
         if (nominal.attributes().contains(TypeAttribute.INTEGER_SEMANTICS)) {
             return true;
         }
@@ -111,7 +111,7 @@ public record NumberConstraint(Operator operator, BigDecimal value) implements V
     }
 
     @Override
-    public Collection<TypeDef> graft(AbstractTypeSystem system, TypeDef def) {
+    public Collection<TypeDef> graft(TypeEngine system, TypeDef def) {
         if (!(def instanceof NumberConstraint other)) return null;
         if (this.equals(other)) return Set.of(this);
 
@@ -121,7 +121,7 @@ public record NumberConstraint(Operator operator, BigDecimal value) implements V
     }
 
     @Override
-    public Collection<TypeDef> invert(AbstractTypeSystem system) {
+    public Collection<TypeDef> invert(TypeEngine system) {
         Operator invOp =
                 switch (operator) {
                     case EQ -> Operator.NEQ;
@@ -136,10 +136,9 @@ public record NumberConstraint(Operator operator, BigDecimal value) implements V
     }
 
     @Override
-    public boolean satisfiesOther(AbstractTypeSystem system, TypeDef other) {
+    public boolean satisfiesOther(TypeEngine system, TypeDef other) {
         if (!(other instanceof NumberConstraint nc)) {
-            return system.find("Number")
-                    .map(base -> system.satisfies(((OwnedTypeDef) base).def(), other))
+            return system.findDef("Number").map(base -> system.satisfies(base, other))
                     .orElse(false);
         }
         return this.operator.satisfies(nc.operator(), this.value, nc.value());

@@ -56,7 +56,7 @@ public record RegexConstraint(Operator operator, String value) implements ValueC
     }
 
     @Override
-    public Collection<TypeDef> prune(AbstractTypeSystem system, TypeDef def) {
+    public Collection<TypeDef> prune(TypeEngine system, TypeDef def) {
         if (def instanceof SymbolType s) {
             boolean ok = TypeSystemUtils.matches(this, s.value());
             if (operator == Operator.NOT_MATCHES) {
@@ -87,7 +87,7 @@ public record RegexConstraint(Operator operator, String value) implements ValueC
     }
 
     @Override
-    public Collection<TypeDef> graft(AbstractTypeSystem system, TypeDef def) {
+    public Collection<TypeDef> graft(TypeEngine system, TypeDef def) {
         if (!(def instanceof RegexConstraint other)) return null;
         if (this.equals(other)) return Set.of(this);
 
@@ -97,16 +97,15 @@ public record RegexConstraint(Operator operator, String value) implements ValueC
     }
 
     @Override
-    public Collection<TypeDef> invert(AbstractTypeSystem system) {
+    public Collection<TypeDef> invert(TypeEngine system) {
         Operator invOp = (operator == Operator.MATCHES) ? Operator.NOT_MATCHES : Operator.MATCHES;
         return Set.of(new RegexConstraint(invOp, value));
     }
 
     @Override
-    public boolean satisfiesOther(AbstractTypeSystem system, TypeDef other) {
+    public boolean satisfiesOther(TypeEngine system, TypeDef other) {
         if (!(other instanceof RegexConstraint(Operator otherOperator, String otherValue))) {
-            return system.find("String")
-                    .map(base -> system.satisfies(((OwnedTypeDef) base).def(), other))
+            return system.findDef("String").map(base -> system.satisfies(base, other))
                     .orElse(false);
         }
         return this.operator.satisfies(otherOperator, this.value, otherValue);

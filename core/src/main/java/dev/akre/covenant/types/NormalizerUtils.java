@@ -8,7 +8,7 @@ import java.util.stream.Collector;
 import java.util.stream.Collectors;
 
 public class NormalizerUtils {
-    public static Collector<TypeDef, ?, TypeDef> intersectionCollector(AbstractTypeSystem system) {
+    public static Collector<TypeDef, ?, TypeDef> intersectionCollector(TypeEngine system) {
         return Rewriter.rewriteCollector(
                 resolveBounds(
                         system,
@@ -25,7 +25,7 @@ public class NormalizerUtils {
     }
 
     private static Function<LinkedHashSet<TypeDef>, TypeDef> checkBoundedExhaustion(
-            AbstractTypeSystem system, Function<Collection<TypeDef>, TypeDef> wrap) {
+            TypeEngine system, Function<Collection<TypeDef>, TypeDef> wrap) {
         return result -> {
             if (result.isEmpty() || result.contains(system.bottomDef())) {
                 return system.bottomDef();
@@ -61,7 +61,7 @@ public class NormalizerUtils {
                     if (survivors.size() == 1 && result.size() > 1) {
                         TypeDef only = survivors.getFirst();
                         if (!isImpliedBy(system, result, only)) {
-                            return system.intersectDef(wrap.apply(result), only);
+                            return system.intersectDefs(wrap.apply(result), only);
                         }
                     }
                 }
@@ -83,14 +83,14 @@ public class NormalizerUtils {
         return nominals;
     }
 
-    private static List<Set<TypeDef>> collectEffectiveDomains(AbstractTypeSystem system, NominalDef nominal) {
+    private static List<Set<TypeDef>> collectEffectiveDomains(TypeEngine system, NominalDef nominal) {
         List<Set<TypeDef>> domains = new ArrayList<>();
         collectEffectiveDomains(system, nominal, new HashSet<>(), domains);
         return domains;
     }
 
     private static void collectEffectiveDomains(
-            AbstractTypeSystem system, NominalDef nominal, Set<String> visited, List<Set<TypeDef>> domains) {
+            TypeEngine system, NominalDef nominal, Set<String> visited, List<Set<TypeDef>> domains) {
         if (!visited.add(nominal.name())) {
             return;
         }
@@ -105,7 +105,7 @@ public class NormalizerUtils {
     }
 
     private static boolean allExcluded(
-            AbstractTypeSystem system,
+            TypeEngine system,
             Collection<? extends TypeDef> candidates,
             Collection<TypeDef> conjuncts,
             NominalDef owner) {
@@ -118,7 +118,7 @@ public class NormalizerUtils {
     }
 
     private static boolean isExcluded(
-            AbstractTypeSystem system, TypeDef candidate, Collection<TypeDef> conjuncts, NominalDef owner) {
+            TypeEngine system, TypeDef candidate, Collection<TypeDef> conjuncts, NominalDef owner) {
         for (TypeDef conjunct : conjuncts) {
             if (conjunct.equals(owner)) {
                 continue;
@@ -135,12 +135,12 @@ public class NormalizerUtils {
         return false;
     }
 
-    private static boolean isImpliedBy(AbstractTypeSystem system, Collection<TypeDef> conjuncts, TypeDef target) {
+    private static boolean isImpliedBy(TypeEngine system, Collection<TypeDef> conjuncts, TypeDef target) {
         return TypeSystemUtils.intersectionStream(target)
                 .allMatch(leaf -> conjuncts.stream().anyMatch(c -> c.equals(leaf) || c.satisfiesOther(system, leaf)));
     }
 
-    public static Collector<TypeDef, ?, TypeDef> unionCollector(AbstractTypeSystem system) {
+    public static Collector<TypeDef, ?, TypeDef> unionCollector(TypeEngine system) {
         return Rewriter.rewriteCollector(
                 resolveBounds(
                         system,
@@ -200,7 +200,7 @@ public class NormalizerUtils {
         };
     }
 
-    private static boolean isDisjoint(AbstractTypeSystem system, TypeDef a, TypeDef b) {
+    private static boolean isDisjoint(TypeEngine system, TypeDef a, TypeDef b) {
         if (a instanceof IntersectionType(Set<TypeDef> members)) {
             return members.stream().anyMatch(m -> isDisjoint(system, m, b));
         }
@@ -217,12 +217,12 @@ public class NormalizerUtils {
         return res != null && (res.isEmpty() || (res.size() == 1 && res.contains(system.bottomDef())));
     }
 
-    public static boolean isSatisfiedByOther(AbstractTypeSystem system, TypeDef self, TypeDef other) {
+    public static boolean isSatisfiedByOther(TypeEngine system, TypeDef self, TypeDef other) {
         return other.satisfiesOther(system, self);
     }
 
-    public static Set<TypeDef> greatestLowerBounds(AbstractTypeSystem system, TypeDef self, TypeDef other) {
-        return TypeSystemUtils.unionStream(system.typesDef().values().stream()
+    public static Set<TypeDef> greatestLowerBounds(TypeEngine system, TypeDef self, TypeDef other) {
+        return TypeSystemUtils.unionStream(system.typeDefs().values().stream()
                         .filter(t -> t.satisfiesOther(system, self) &&
                                 t.satisfiesOther(system, other) &&
                                 !system.satisfies(t, system.bottomDef()))
@@ -232,7 +232,7 @@ public class NormalizerUtils {
     }
 
     public static BiFunction<TypeDef, TypeDef, Collection<TypeDef>> resolveBounds(
-            AbstractTypeSystem system,
+            TypeEngine system,
             BiFunction<TypeDef, TypeDef, Collection<TypeDef>> operator,
             TypeDef uncollectable,
             TypeDef identity) {
@@ -252,7 +252,7 @@ public class NormalizerUtils {
 
     // Renamed to reflect AST node flattening
     public static BiFunction<TypeDef, TypeDef, Collection<TypeDef>> flattenUnions(
-            AbstractTypeSystem system, BiFunction<TypeDef, TypeDef, Collection<TypeDef>> operator) {
+            TypeEngine system, BiFunction<TypeDef, TypeDef, Collection<TypeDef>> operator) {
         return (self, other) -> {
             if (self instanceof UnionType(Set<TypeDef> members)) {
                 return other instanceof UnionType(Set<TypeDef> otherMembers)
@@ -268,7 +268,7 @@ public class NormalizerUtils {
 
     // Renamed to reflect AST node flattening
     public static BiFunction<TypeDef, TypeDef, Collection<TypeDef>> flattenIntersections(
-            AbstractTypeSystem system, BiFunction<TypeDef, TypeDef, Collection<TypeDef>> operator) {
+            TypeEngine system, BiFunction<TypeDef, TypeDef, Collection<TypeDef>> operator) {
         return (self, other) -> {
             if (self instanceof UnionType && other instanceof UnionType) {
                 return null;

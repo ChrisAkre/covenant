@@ -12,7 +12,7 @@ import static org.junit.jupiter.api.Assertions.*;
 public class JavaTypeParserTest {
 
     private final TestTypeSystem typeSystem = TestTypeSystem.of(JavaTypeSystem.INSTANCE);
-    private final JavaTypeParser parser = new JavaTypeParser(typeSystem); // Note: TestTypeSystem extends AbstractTypeSystem, and wraps internally. Wait, the constructor requires AbstractTypeSystem, which TestTypeSystem IS via "implements". So this is fine.
+    private final JavaTypeParser parser = new JavaTypeParser(typeSystem); // Note: TestTypeSystem extends TypeEngine, and wraps internally. Wait, the constructor requires TypeEngine, which TestTypeSystem IS via "implements". So this is fine.
 
     @Test
     public void testPrimitives() {

@@ -33,7 +33,7 @@ public record LengthConstraint(Integer min, Integer max) implements ValueConstra
     }
 
     @Override
-    public Collection<TypeDef> prune(AbstractTypeSystem system, TypeDef def) {
+    public Collection<TypeDef> prune(TypeEngine system, TypeDef def) {
         if (def instanceof GenericTypeDef g) {
             if (this.isDisjoint(g)) return Set.of();
             if (this.isSatisfiedBy(g)) return Set.of(g);
@@ -66,7 +66,7 @@ public record LengthConstraint(Integer min, Integer max) implements ValueConstra
     }
 
     @Override
-    public Collection<TypeDef> graft(AbstractTypeSystem system, TypeDef def) {
+    public Collection<TypeDef> graft(TypeEngine system, TypeDef def) {
         if (!(def instanceof LengthConstraint other)) return null;
         if (this.equals(other)) return Set.of(this);
 
@@ -76,7 +76,7 @@ public record LengthConstraint(Integer min, Integer max) implements ValueConstra
     }
 
     @Override
-    public Collection<TypeDef> invert(AbstractTypeSystem system) {
+    public Collection<TypeDef> invert(TypeEngine system) {
         if (min > 0 && max != null) {
             return Set.of(new LengthConstraint(0, min - 1), new LengthConstraint(max + 1, null));
         } else if (min == 0 && max != null) {
@@ -111,7 +111,7 @@ public record LengthConstraint(Integer min, Integer max) implements ValueConstra
     }
 
     @Override
-    public boolean satisfiesOther(AbstractTypeSystem system, TypeDef other) {
+    public boolean satisfiesOther(TypeEngine system, TypeDef other) {
         if (other instanceof LengthConstraint lc) {
             return this.min >= lc.min && (lc.max == null || (this.max != null && this.max <= lc.max));
         }

@@ -10,5 +10,5 @@ public interface TypeConstructor {
      * Constructs a new TypeDef from the provided parameters.
      */
     TypeDef construct(
-            AbstractTypeSystem system, TemplateType origin, List<TypeDefParam> parameters);
+            TypeEngine system, TemplateType origin, List<TypeDefParam> parameters);
 }
