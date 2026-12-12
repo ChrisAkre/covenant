@@ -82,7 +82,7 @@ public class UnificationUtils {
                 return Optional.empty();
             }
 
-            TypeDef combinedUpper = system.intersectDefs(upper, syntacticUpper);
+            TypeDef combinedUpper = system.intersect(upper, syntacticUpper);
 
             // Never encountered covariantly → fall back to combined upper bound.
             TypeDef resolved = (lower == null) ? combinedUpper : lower;
@@ -120,9 +120,9 @@ public class UnificationUtils {
                 String name = ref.name();
                 if (isCovariant) {
                     // Fix #6: Use merge() to eliminate the double-lookup pattern.
-                    ctx.lowerBounds().merge(name, actual, ctx.system()::unionDefs);
+                    ctx.lowerBounds().merge(name, actual, ctx.system()::union);
                 } else {
-                    ctx.upperBounds().merge(name, actual, ctx.system()::intersectDefs);
+                    ctx.upperBounds().merge(name, actual, ctx.system()::intersect);
                 }
                 return true;
             }
@@ -142,7 +142,7 @@ public class UnificationUtils {
                             if (resolved == null) {
                                 return false;
                             }
-                            knownUnion = ctx.system().unionDefs(knownUnion, resolved);
+                            knownUnion = ctx.system().union(knownUnion, resolved);
                         }
                     }
 
@@ -158,7 +158,7 @@ public class UnificationUtils {
 
                     // Core CDNF Subtraction: subtract known components from actual.
                     TypeDef remainder =
-                            ctx.system().intersectDefs(actual, ctx.system().negateDef(knownUnion));
+                            ctx.system().intersect(actual, ctx.system().negateDef(knownUnion));
                     return extract(ctx, unknown.getFirst(), remainder, true);
                 } else {
                     // Contravariant Union (rare): C >: A | T  =>  C >: A  AND  C >: T
@@ -201,7 +201,7 @@ public class UnificationUtils {
                         if (tp instanceof TypeDefParam.Positional p && p.variadic() && !expectedIsVariadic) {
                             TypeDef nullType = ctx.system().nilDef();
                             if (nullType != null) {
-                                actualMember = ctx.system().unionDefs(actualMember, nullType);
+                                actualMember = ctx.system().union(actualMember, nullType);
                             }
                         }
                     } else {
@@ -218,7 +218,7 @@ public class UnificationUtils {
                                 // Apply null-padding if expected is positional.
                                 TypeDef nullType = ctx.system().nilDef();
                                 if (nullType != null) {
-                                    actualMember = ctx.system().unionDefs(actualMember, nullType);
+                                    actualMember = ctx.system().union(actualMember, nullType);
                                 }
                             }
                         } else if (expectedIsVariadic) {
@@ -345,7 +345,7 @@ public class UnificationUtils {
 
         List<TypeDef> projectedArgs = new ArrayList<>();
         for (int i = 0; i < args.size(); i++) {
-            TypeDef projected = system.intersectDefs(args.get(i), domain.get(i));
+            TypeDef projected = system.intersect(args.get(i), domain.get(i));
 
             // If the intersection is Bottom, but the original arg wasn't Bottom,
             // the argument falls completely outside this signature's domain.
@@ -367,7 +367,7 @@ public class UnificationUtils {
         for (int i = 0; i < originalArgs.size(); i++) {
             TypeDef unionOfDomains = system.bottomDef();
             for (List<TypeDef> dom : successfulDomains) {
-                unionOfDomains = system.unionDefs(unionOfDomains, dom.get(i));
+                unionOfDomains = system.union(unionOfDomains, dom.get(i));
             }
 
             // If the original argument contains types not covered by the successful domains, fail.

@@ -61,7 +61,7 @@ public class NormalizerUtils {
                     if (survivors.size() == 1 && result.size() > 1) {
                         TypeDef only = survivors.getFirst();
                         if (!isImpliedBy(system, result, only)) {
-                            return system.intersectDefs(wrap.apply(result), only);
+                            return system.intersect(wrap.apply(result), only);
                         }
                     }
                 }

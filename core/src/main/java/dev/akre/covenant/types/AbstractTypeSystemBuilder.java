@@ -54,11 +54,6 @@ public abstract class AbstractTypeSystemBuilder<B extends AbstractTypeSystemBuil
     }
 
     @Override
-    public List<Parser<TypeExpr>> customConstraints() {
-        return Collections.unmodifiableList(customConstraints);
-    }
-
-    @Override
     public TypeDef topDef() {
         return types.values().stream()
                 .filter(TopType.class::isInstance)
@@ -331,7 +326,7 @@ public abstract class AbstractTypeSystemBuilder<B extends AbstractTypeSystemBuil
                     }
                     return type;
                 })
-                .reduce(this::intersectDefs)
+                .reduce(this::intersect)
                 .orElseThrow(() ->
                         new TypeValidationException("Must provide at least one signature for function: " + name));
 

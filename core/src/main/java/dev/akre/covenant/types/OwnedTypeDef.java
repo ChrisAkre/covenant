@@ -153,29 +153,27 @@ public sealed class OwnedTypeDef implements Type
 
     @Override
     public OwnedTypeDef negate() {
-        return system.negate(this);
+        return system.wrap(system.negateDef(def));
     }
 
     @Override
     public Type union(Type other, Type... rest) {
-        TypeDef[] defs = new TypeDef[2 + rest.length];
-        defs[0] = def;
-        defs[1] = system.unwrap(system.adopt(other));
+        TypeDef[] restDefs = new TypeDef[1 + rest.length];
+        restDefs[0] = system.unwrap(other);
         for (int i = 0; i < rest.length; i++) {
-            defs[2 + i] = system.unwrap(system.adopt(rest[i]));
+            restDefs[1 + i] = system.unwrap(rest[i]);
         }
-        return system.wrap(system.unionDefs(defs));
+        return system.wrap(system.union(def, restDefs));
     }
 
     @Override
     public Type intersect(Type other, Type... rest) {
-        TypeDef[] defs = new TypeDef[2 + rest.length];
-        defs[0] = def;
-        defs[1] = system.unwrap(system.adopt(other));
+        TypeDef[] restDefs = new TypeDef[1 + rest.length];
+        restDefs[0] = system.unwrap(other);
         for (int i = 0; i < rest.length; i++) {
-            defs[2 + i] = system.unwrap(system.adopt(rest[i]));
+            restDefs[1 + i] = system.unwrap(rest[i]);
         }
-        return system.wrap(system.intersectDefs(defs));
+        return system.wrap(system.intersect(def, restDefs));
     }
 
     @Override
@@ -306,14 +304,14 @@ public sealed class OwnedTypeDef implements Type
                     branches.add(extracted);
                 }
             }
-            return branches.isEmpty() ? system.bottomDef() : system.unionDefs(branches.toArray(TypeDef[]::new));
+            return branches.isEmpty() ? system.bottomDef() : system.union(branches);
         }
         if (raw instanceof IntersectionType intersection) {
             TypeDef result = null;
             for (TypeDef member : intersection.members()) {
                 if (member instanceof GenericTypeDef || member instanceof NominalDef) {
                     TypeDef extracted = extractPropertyDef(member, propertyName);
-                    result = (result == null) ? extracted : system.intersectDefs(result, extracted);
+                    result = (result == null) ? extracted : system.intersect(result, extracted);
                 }
             }
             return result != null ? result : system.bottomDef();
@@ -333,7 +331,7 @@ public sealed class OwnedTypeDef implements Type
                 }
             }
             if (!constrainedMatches.isEmpty()) {
-                return system.intersectDefs(constrainedMatches.toArray(TypeDef[]::new));
+                return system.intersect(constrainedMatches);
             }
             TypeDef spread = gen.spreadParam();
             if (!(spread instanceof BottomType) && !spread.equals(system.bottomDef())) {
@@ -437,14 +435,14 @@ public sealed class OwnedTypeDef implements Type
                     branches.add(extracted);
                 }
             }
-            return branches.isEmpty() ? system.bottomDef() : system.unionDefs(branches.toArray(TypeDef[]::new));
+            return branches.isEmpty() ? system.bottomDef() : system.union(branches);
         }
         if (raw instanceof IntersectionType intersection) {
             TypeDef result = null;
             for (TypeDef member : intersection.members()) {
                 if (member instanceof GenericTypeDef || member instanceof NominalDef) {
                     TypeDef extracted = extractArrayIndexDef(member, index);
-                    result = (result == null) ? extracted : system.intersectDefs(result, extracted);
+                    result = (result == null) ? extracted : system.intersect(result, extracted);
                 }
             }
             return result != null ? result : system.bottomDef();
@@ -497,14 +495,14 @@ public sealed class OwnedTypeDef implements Type
                     branches.add(extracted);
                 }
             }
-            return branches.isEmpty() ? system.bottomDef() : system.unionDefs(branches.toArray(TypeDef[]::new));
+            return branches.isEmpty() ? system.bottomDef() : system.union(branches);
         }
         if (raw instanceof IntersectionType intersection) {
             TypeDef result = null;
             for (TypeDef member : intersection.members()) {
                 if (member instanceof GenericTypeDef || member instanceof NominalDef) {
                     TypeDef extracted = extractArraySliceDef(member, startOpt, endOpt, step);
-                    result = (result == null) ? extracted : system.intersectDefs(result, extracted);
+                    result = (result == null) ? extracted : system.intersect(result, extracted);
                 }
             }
             return result != null ? result : system.bottomDef();
@@ -547,7 +545,7 @@ public sealed class OwnedTypeDef implements Type
                         elems.add(shape.prefix().get((int) i));
                     }
                 }
-                return elems.isEmpty() ? system.bottomDef() : system.unionDefs(elems.toArray(TypeDef[]::new));
+                return elems.isEmpty() ? system.bottomDef() : system.union(elems);
             }
             return shape.unionAllDef(system);
         }
@@ -594,14 +592,14 @@ public sealed class OwnedTypeDef implements Type
                     branches.add(extracted);
                 }
             }
-            return branches.isEmpty() ? system.bottomDef() : system.unionDefs(branches.toArray(TypeDef[]::new));
+            return branches.isEmpty() ? system.bottomDef() : system.union(branches);
         }
         if (raw instanceof IntersectionType intersection) {
             TypeDef result = null;
             for (TypeDef member : intersection.members()) {
                 if (member instanceof GenericTypeDef || member instanceof NominalDef) {
                     TypeDef extracted = extractAllChildrenDef(member);
-                    result = (result == null) ? extracted : system.intersectDefs(result, extracted);
+                    result = (result == null) ? extracted : system.intersect(result, extracted);
                 }
             }
             return result != null ? result : system.bottomDef();
@@ -614,7 +612,7 @@ public sealed class OwnedTypeDef implements Type
                         members.add(param.type());
                     }
                 }
-                return members.isEmpty() ? system.bottomDef() : system.unionDefs(members.toArray(TypeDef[]::new));
+                return members.isEmpty() ? system.bottomDef() : system.union(members);
             }
             return analyzeArrayDef(system, gen).unionAllDef(system);
         }
@@ -662,7 +660,7 @@ public sealed class OwnedTypeDef implements Type
 
     private TypeDef closeDef(TypeDef raw) {
         if (raw instanceof UnionType u) {
-            return system.unionDefs(u.members().stream().map(this::closeDef).toArray(TypeDef[]::new));
+            return system.union(u.members().stream().map(this::closeDef).toList());
         }
         if (raw instanceof GenericTypeDef g
                 && g.pattern() == AbstractTypeSystemBuilder.PatternConstructor.Pattern.OBJECT) {
@@ -743,7 +741,7 @@ public sealed class OwnedTypeDef implements Type
             if (rest != null && !rest.equals(system.bottomDef()) && !(rest instanceof BottomType)) {
                 parts.add(rest);
             }
-            return parts.isEmpty() ? system.bottomDef() : system.unionDefs(parts.toArray(TypeDef[]::new));
+            return parts.isEmpty() ? system.bottomDef() : system.union(parts);
         }
     }
 
@@ -753,12 +751,12 @@ public sealed class OwnedTypeDef implements Type
         for (TypeDefParam tp : gen.parameters()) {
             if (tp instanceof TypeDefParam.Positional pos) {
                 if (pos.variadic()) {
-                    rest = rest == null ? pos.type() : system.unionDefs(rest, pos.type());
+                    rest = rest == null ? pos.type() : system.union(rest, pos.type());
                 } else {
                     prefix.add(pos.type());
                 }
             } else if (tp instanceof TypeDefParam.Spread spread) {
-                rest = rest == null ? spread.type() : system.unionDefs(rest, spread.type());
+                rest = rest == null ? spread.type() : system.union(rest, spread.type());
             }
         }
         return new ArrayShape(prefix, rest);
@@ -943,7 +941,8 @@ public sealed class OwnedTypeDef implements Type
                 };
                 parameters.add(p);
             }
-            OwnedTypeDef constructed = system().construct(templateDef.name(), parameters);
+            OwnedTypeDef constructed = system().wrap(
+                    system().constructDef(templateDef.name(), system().unwrapParams(parameters)));
             if (constructed instanceof Type.GenericType gt) {
                 return gt;
             }
@@ -953,8 +952,11 @@ public sealed class OwnedTypeDef implements Type
 
     public static final class Function extends OwnedTypeDef implements Type.TypeFunction {
 
+        private final ApplicableDef applicableDef;
+
         public Function(TypeEngine system, ApplicableDef def) {
             super(system, def);
+            this.applicableDef = def;
         }
 
         @Override
@@ -964,12 +966,14 @@ public sealed class OwnedTypeDef implements Type
 
         @Override
         public Type evaluate(Type... args) {
-            return system().evaluate(this, args);
+            return system().wrap(applicableDef.evaluate(system(), system().unwrap(List.of(args))));
         }
 
         @Override
         public List<Type.TypeFunction.Overload> overloads(Type... args) {
-            return system().overloads(this, args);
+            return applicableDef.overloads(system(), system().unwrap(List.of(args))).stream()
+                    .map(system()::wrap)
+                    .toList();
         }
     }
 

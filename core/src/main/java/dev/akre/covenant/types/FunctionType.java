@@ -23,8 +23,8 @@ public record FunctionType(Set<Signature> signatures) implements ApplicableDef {
         if (resolvedOverloads.isEmpty()) {
             return system.bottomDef();
         }
-        return system.unionDefs(
-                resolvedOverloads.stream().map(OverloadDef::returnType).toArray(TypeDef[]::new));
+        return system.union(
+                resolvedOverloads.stream().map(OverloadDef::returnType).toList());
     }
 
     @Override
@@ -194,8 +194,8 @@ public record FunctionType(Set<Signature> signatures) implements ApplicableDef {
             if (resolvedOverloads.isEmpty()) {
                 return system.bottomDef();
             }
-            return system.unionDefs(
-                    resolvedOverloads.stream().map(OverloadDef::returnType).toArray(TypeDef[]::new));
+            return system.union(
+                    resolvedOverloads.stream().map(OverloadDef::returnType).toList());
         }
 
         @Override

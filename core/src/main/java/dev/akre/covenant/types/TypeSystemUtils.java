@@ -30,12 +30,12 @@ public class TypeSystemUtils {
 
     public static TypeDef valueTypeOf(TypeEngine system, TypeDef t) {
         return switch (t) {
-            case UnionType u -> system.unionDefs(u.members().stream()
+            case UnionType u -> system.union(u.members().stream()
                     .map(m -> valueTypeOf(system, m))
-                    .toArray(TypeDef[]::new));
-            case IntersectionType i -> system.intersectDefs(i.members().stream()
+                    .toList());
+            case IntersectionType i -> system.intersect(i.members().stream()
                     .map(m -> valueTypeOf(system, m))
-                    .toArray(TypeDef[]::new));
+                    .toList());
             case GenericTypeDef g -> {
                 List<TypeDef> specificValueTypes = new ArrayList<>();
                 TypeDef spreadType = null;
@@ -52,7 +52,7 @@ public class TypeSystemUtils {
                 }
                 TypeDef result;
                 if (!specificValueTypes.isEmpty()) {
-                    result = system.unionDefs(specificValueTypes.toArray(new TypeDef[0]));
+                    result = system.union(specificValueTypes);
                 } else if (spreadType != null) {
                     result = spreadType;
                 } else {
@@ -83,12 +83,12 @@ public class TypeSystemUtils {
             return null;
         }
         return switch (subject) {
-            case UnionType u -> system.unionDefs(u.members().stream()
+            case UnionType u -> system.union(u.members().stream()
                     .map(m -> termAt(system, m, segment))
-                    .toArray(TypeDef[]::new));
-            case IntersectionType i -> system.intersectDefs(i.members().stream()
+                    .toList());
+            case IntersectionType i -> system.intersect(i.members().stream()
                     .map(m -> termAt(system, m, segment))
-                    .toArray(TypeDef[]::new));
+                    .toList());
             case NegationType n -> system.negateDef(termAt(system, n.inner(), segment));
             case LengthConstraint lc -> {
                 String resolvedSegment = getResolvedSegment(segment);
@@ -129,7 +129,7 @@ public class TypeSystemUtils {
                         }
                     }
                     if (!matchingConstraints.isEmpty()) {
-                        yield matchingConstraints.size() == 1 ? matchingConstraints.get(0) : system.intersectDefs(matchingConstraints.toArray(new TypeDef[0]));
+                        yield matchingConstraints.size() == 1 ? matchingConstraints.get(0) : system.intersect(matchingConstraints);
                     }
                     // Check if open
                     for (TypeDefParam tp : g.parameters()) {
@@ -150,7 +150,7 @@ public class TypeSystemUtils {
                                     if (index >= current) {
                                         TypeDef nullType = system.nilDef();
                                         if (nullType != null) {
-                                            yield system.unionDefs(type, nullType);
+                                            yield system.union(type, nullType);
                                         }
                                         yield type; // Fallback if Null not defined
                                     }

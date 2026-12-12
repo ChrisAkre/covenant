@@ -225,11 +225,11 @@ public class TestTypeSystem implements TypeEngine {
         }
 
         public TypeAssertion intersect(String s) {
-            return new TypeAssertion(TestTypeSystem.this.intersectDefs(subject, parseDef(s)));
+            return new TypeAssertion(TestTypeSystem.this.intersect(subject, parseDef(s)));
         }
 
         public TypeAssertion concat(String s) {
-            return new TypeAssertion(unwrap(TypeUtilities.concatGenericTypes(wrap(subject), typeExpression(s))));
+            return new TypeAssertion(unwrap(TypeUtilities.concatGenericTypes(wrap(subject), expression(s))));
         }
 
         public TypeAssertion concat(Type other) {
