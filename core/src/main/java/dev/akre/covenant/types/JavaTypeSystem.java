@@ -9,7 +9,7 @@ import java.util.Map.Entry;
  */
 public final class JavaTypeSystem {
 
-    public static final AbstractTypeSystem INSTANCE = new TypeSystemBuilderImpl()
+    public static final TypeEngine INSTANCE = new TypeSystemBuilderImpl()
             .atom("top")
             .asTop()
             .atom("bottom")
@@ -39,39 +39,36 @@ public final class JavaTypeSystem {
     /**
      * Contract verification: Checks if the target system supports all standard Java types required by the parser.
      */
-    public static void checkContract(AbstractTypeSystem other) {
+    public static void checkContract(TypeEngine other) {
         if (other == INSTANCE) {
             return;
         }
 
-        for (Entry<String, TypeDef> entry : INSTANCE.typesDef().entrySet()) {
+        for (Entry<String, TypeDef> entry : INSTANCE.typeDefs().entrySet()) {
             String name = entry.getKey();
-            OwnedTypeDef refType = INSTANCE.wrap(entry.getValue());
-            OwnedTypeDef otherType = other.find(name)
-                    .map(t -> (OwnedTypeDef) t)
+            TypeDef refDef = entry.getValue();
+            TypeDef otherDef = other.findDef(name)
                     .orElseThrow(() ->
-                            new TypeValidationException("AbstractTypeSystem is missing required Java type: " + name));
+                            new TypeValidationException("TypeEngine is missing required Java type: " + name));
 
             // Atom/Template Hierarchy check
-            if (refType.def() instanceof AtomType refAtom) {
+            if (refDef instanceof AtomType refAtom) {
                 for (String pName : refAtom.parentNames()) {
-                    OwnedTypeDef otherParent = other.find(pName)
-                            .map(t -> (OwnedTypeDef) t)
+                    TypeDef otherParent = other.findDef(pName)
                             .orElseThrow(() -> new TypeValidationException(
-                                    "AbstractTypeSystem is missing required Java type: " + pName));
-                    if (!otherType.isAssignableTo(otherParent)) {
+                                    "TypeEngine is missing required Java type: " + pName));
+                    if (!other.isAssignableDef(otherDef, otherParent)) {
                         throw new TypeValidationException(
                                 "Atom '%s' in target system must satisfy '%s' to be Java-compatible"
                                         .formatted(name, pName));
                     }
                 }
-            } else if (refType.def() instanceof TemplateType refTemplate) {
+            } else if (refDef instanceof TemplateType refTemplate) {
                 for (String pName : refTemplate.parentNames()) {
-                    OwnedTypeDef otherParent = other.find(pName)
-                            .map(t -> (OwnedTypeDef) t)
+                    TypeDef otherParent = other.findDef(pName)
                             .orElseThrow(() -> new TypeValidationException(
-                                    "AbstractTypeSystem is missing required Java type: " + pName));
-                    if (!otherType.isAssignableTo(otherParent)) {
+                                    "TypeEngine is missing required Java type: " + pName));
+                    if (!other.isAssignableDef(otherDef, otherParent)) {
                         throw new TypeValidationException(
                                 "Template '%s' in target system must satisfy '%s' to be Java-compatible"
                                         .formatted(name, pName));
@@ -79,16 +76,16 @@ public final class JavaTypeSystem {
                 }
                 // Check constructor presence
                 if (refTemplate.constructor() != null
-                        && (!(otherType.def() instanceof TemplateType t) || t.constructor() == null)) {
+                        && (!(otherDef instanceof TemplateType t) || t.constructor() == null)) {
                     throw new TypeValidationException("Template '%s' must have a TypeConstructor".formatted(name));
                 }
             } else {
                 // Logic for aliases/functions (Semantic round-trip)
-                OwnedTypeDef requiredSpec = other.typeExpression(refType.repr());
-                if (!other.satisfies(otherType.def(), requiredSpec.def())) {
+                TypeDef requiredSpec = other.parseDef(refDef.repr());
+                if (!other.satisfies(otherDef, requiredSpec)) {
                     throw new TypeValidationException(
                             "Type '%s' is incompatible with JavaTypeSystem. Expected at least: %s, Found: %s"
-                                    .formatted(name, requiredSpec.repr(), otherType.repr()));
+                                    .formatted(name, requiredSpec.repr(), otherDef.repr()));
                 }
             }
         }

@@ -13,14 +13,14 @@ import java.util.stream.Stream;
 /**
  * The Evaluator/Scope context for TypeExpressions.
  * This class is responsible for the "resolution" phase, turning syntactic
- * TypeExpr nodes into canonical TypeDef objects using the AbstractTypeSystem.
+ * TypeExpr nodes into canonical TypeDef objects using the TypeEngine.
  */
-public record Bindings(AbstractTypeSystem system, Map<String, TypeDef> values) {
+public record Bindings(TypeEngine system, Map<String, TypeDef> values) {
     public Bindings {
         values = Collections.unmodifiableMap(new LinkedHashMap<>(values));
     }
 
-    public Bindings(AbstractTypeSystem system) {
+    public Bindings(TypeEngine system) {
         this(system, new LinkedHashMap<>());
     }
 
@@ -32,22 +32,21 @@ public record Bindings(AbstractTypeSystem system, Map<String, TypeDef> values) {
         return switch (expr) {
             //            case null -> null; # If we have a null, it's an error
             case TypeExpr.UnionExpr u ->
-                system.unionDef(u.members().stream().map(this::resolve).toArray(TypeDef[]::new));
+                system.unionDefs(u.members().stream().map(this::resolve).toArray(TypeDef[]::new));
 
             case TypeExpr.IntersectionExpr i ->
-                system.intersectDef(i.members().stream().map(this::resolve).toArray(TypeDef[]::new));
+                system.intersectDefs(i.members().stream().map(this::resolve).toArray(TypeDef[]::new));
 
             case TypeExpr.NegationExpr n -> system.negateDef(resolve(n.inner()));
 
             case TypeExpr.RefExpr r -> {
                 String name = r.name();
                 if (name.equals("true") || name.equals("false")) {
-                    yield system.intersectDef(
+                    yield system.intersectDefs(
                             resolve(new TypeExpr.RefExpr("Bool")),
                             new BooleanConstraint(ValueConstraint.Operator.EQ, Boolean.parseBoolean(name)));
                 }
-                yield system.find(name)
-                        .map(t -> ((OwnedTypeDef) t).def())
+                yield system.findDef(name)
                         .or(() -> var(name))
                         .orElse(system.bottomDef());
             }
@@ -81,15 +80,15 @@ public record Bindings(AbstractTypeSystem system, Map<String, TypeDef> values) {
 
             case TypeExpr.SymbolExpr s -> new SymbolType(s.symbol());
             case TypeExpr.StringExpr s ->
-                system.intersectDef(
+                system.intersectDefs(
                         resolve(new TypeExpr.RefExpr("String")),
                         new StringConstraint(ValueConstraint.Operator.EQ, s.value()));
             case TypeExpr.IntExpr i ->
-                system.intersectDef(
+                system.intersectDefs(
                         resolve(new TypeExpr.RefExpr("Int")),
                         new NumberConstraint(ValueConstraint.Operator.EQ, i.value()));
             case TypeExpr.FloatExpr f ->
-                system.intersectDef(
+                system.intersectDefs(
                         resolve(new TypeExpr.RefExpr("Float")),
                         new NumberConstraint(
                                 ValueConstraint.Operator.EQ,
@@ -118,7 +117,7 @@ public record Bindings(AbstractTypeSystem system, Map<String, TypeDef> values) {
             case TypeExpr.NullExpr __ -> system.nilDef();
             case TypeExpr.SpreadExpr __ -> system.topDef();
             case TypeExpr.TupleExpr t ->
-                system.intersectDef(t.members().stream().map(this::resolve).toArray(TypeDef[]::new));
+                system.intersectDefs(t.members().stream().map(this::resolve).toArray(TypeDef[]::new));
         };
     }
 

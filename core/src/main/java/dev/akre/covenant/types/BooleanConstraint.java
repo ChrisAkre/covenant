@@ -37,7 +37,7 @@ public record BooleanConstraint(Operator operator, boolean value) implements Val
     }
 
     @Override
-    public Collection<TypeDef> prune(AbstractTypeSystem system, TypeDef def) {
+    public Collection<TypeDef> prune(TypeEngine system, TypeDef def) {
         if (!(def instanceof BooleanConstraint other)) {
             return null;
         } else if (this.equals(other)) {
@@ -52,7 +52,7 @@ public record BooleanConstraint(Operator operator, boolean value) implements Val
     }
 
     @Override
-    public Collection<TypeDef> graft(AbstractTypeSystem system, TypeDef def) {
+    public Collection<TypeDef> graft(TypeEngine system, TypeDef def) {
         if (!(def instanceof BooleanConstraint other)) {
             return null;
         } else if (this.equals(other)) {
@@ -65,7 +65,7 @@ public record BooleanConstraint(Operator operator, boolean value) implements Val
     }
 
     @Override
-    public Collection<TypeDef> invert(AbstractTypeSystem system) {
+    public Collection<TypeDef> invert(TypeEngine system) {
         Operator invOp =
                 switch (operator) {
                     case EQ -> Operator.NEQ;
@@ -76,7 +76,7 @@ public record BooleanConstraint(Operator operator, boolean value) implements Val
     }
 
     @Override
-    public boolean satisfiesOther(AbstractTypeSystem system, TypeDef other) {
+    public boolean satisfiesOther(TypeEngine system, TypeDef other) {
         if (!(other instanceof BooleanConstraint(Operator otherOperator, boolean otherValue))) {
             return false;
         }

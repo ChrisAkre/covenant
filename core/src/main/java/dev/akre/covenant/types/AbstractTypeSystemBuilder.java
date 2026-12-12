@@ -12,13 +12,13 @@ import java.util.function.BiFunction;
 import static dev.akre.covenant.types.TypeSystemUtils.updateNominalDef;
 
 /**
- * Base class for AbstractTypeSystem builders, supporting a flat, fluent DSL.
+ * Base class for TypeEngine builders, supporting a flat, fluent DSL.
  * @param <B> The type of the builder subclass.
- * @param <S> The type of the AbstractTypeSystem being built.
+ * @param <S> The type of the TypeEngine being built.
  */
 @SuppressWarnings("unused")
-public abstract class AbstractTypeSystemBuilder<B extends AbstractTypeSystemBuilder<B, S>, S extends AbstractTypeSystem>
-        implements AbstractTypeSystem, TypeSystemBuilder {
+public abstract class AbstractTypeSystemBuilder<B extends AbstractTypeSystemBuilder<B, S>, S extends TypeEngine>
+        implements TypeEngine, TypeSystemBuilder {
 
     protected TypeDef lastType;
     protected final BiFunction<Map<String, TypeDef>, TypeParser, S> builder;
@@ -33,8 +33,8 @@ public abstract class AbstractTypeSystemBuilder<B extends AbstractTypeSystemBuil
 
     @Override
     public B extend(TypeSystem base) {
-        if (base instanceof AbstractTypeSystem ats) {
-            this.types.putAll(ats.typesDef());
+        if (base instanceof TypeEngine ats) {
+            this.types.putAll(ats.typeDefs());
             for (Parser<TypeExpr> p : ats.parser().constraintParsers()) {
                 if (!this.customConstraints.contains(p)) {
                     this.customConstraints.add(p);
@@ -49,7 +49,7 @@ public abstract class AbstractTypeSystemBuilder<B extends AbstractTypeSystemBuil
     protected abstract B self();
 
     @Override
-    public Map<String, TypeDef> typesDef() {
+    public Map<String, TypeDef> typeDefs() {
         return types;
     }
 
@@ -331,7 +331,7 @@ public abstract class AbstractTypeSystemBuilder<B extends AbstractTypeSystemBuil
                     }
                     return type;
                 })
-                .reduce(this::intersectDef)
+                .reduce(this::intersectDefs)
                 .orElseThrow(() ->
                         new TypeValidationException("Must provide at least one signature for function: " + name));
 
@@ -380,7 +380,7 @@ public abstract class AbstractTypeSystemBuilder<B extends AbstractTypeSystemBuil
 
         @Override
         public TypeDef construct(
-                AbstractTypeSystem system, TemplateType origin, List<TypeDefParam> parameters) {
+                TypeEngine system, TemplateType origin, List<TypeDefParam> parameters) {
             if (parameters.size() < min || parameters.size() > max) {
                 throw new TypeValidationException(String.format(
                         "Invalid number of parameters for %s. Expected [%d, %d], found %d",
@@ -410,12 +410,12 @@ public abstract class AbstractTypeSystemBuilder<B extends AbstractTypeSystemBuil
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
-        if (!(o instanceof AbstractTypeSystem that)) return false;
-        return Objects.equals(this.typesDef(), that.typesDef());
+        if (!(o instanceof TypeEngine that)) return false;
+        return Objects.equals(this.typeDefs(), that.typeDefs());
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(this.typesDef());
+        return Objects.hash(this.typeDefs());
     }
 }

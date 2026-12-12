@@ -12,9 +12,9 @@ import java.util.stream.Collectors;
 
 
 /**
- * A implementation of AbstractTypeSystem designed for testing, providing fluent AssertJ-style assertions.
+ * A implementation of TypeEngine designed for testing, providing fluent AssertJ-style assertions.
  */
-public class TestTypeSystem implements AbstractTypeSystem {
+public class TestTypeSystem implements TypeEngine {
     public static final Tokenizer COVENANT_TOKENIZER = Tokenizer.ofRegex(
             Pattern.compile("""
                     (?x)
@@ -27,7 +27,7 @@ public class TestTypeSystem implements AbstractTypeSystem {
 
 
     public static TestTypeSystem of(TypeSystem other) {
-        if (other instanceof AbstractTypeSystem a) {
+        if (other instanceof TypeEngine a) {
             return new TestTypeSystem(a);
         } else {
             throw new IllegalArgumentException();
@@ -41,8 +41,8 @@ public class TestTypeSystem implements AbstractTypeSystem {
     private final TypeDef nil;
     private final Map<String, Set<NominalDef>> concreteDescendantsByAbstract;
 
-    protected TestTypeSystem(AbstractTypeSystem other) {
-        this(other.typesDef(), other.parser());
+    protected TestTypeSystem(TypeEngine other) {
+        this(other.typeDefs(), other.parser());
     }
 
     TestTypeSystem(Map<String, TypeDef> foreignTypes, TypeParser parser) {
@@ -51,17 +51,17 @@ public class TestTypeSystem implements AbstractTypeSystem {
         this.top = types.values().stream().filter(TopType.class::isInstance).findFirst().orElseThrow();
         this.bottom = types.values().stream().filter(BottomType.class::isInstance).findFirst().orElseThrow();
         this.nil = types.values().stream().filter(t -> t.attributes().contains(dev.akre.covenant.api.TypeAttribute.NULL_SEMANTICS)).findFirst().orElse(null);
-        this.concreteDescendantsByAbstract = AbstractTypeSystem.computeConcreteDescendantsMap(this.types);
+        this.concreteDescendantsByAbstract = TypeEngine.computeConcreteDescendantsMap(this.types);
     }
 
     @Override
     public Set<NominalDef> concreteDescendants(NominalDef nominal) {
         Set<NominalDef> cached = concreteDescendantsByAbstract.get(nominal.name());
-        return cached != null ? cached : AbstractTypeSystem.super.concreteDescendants(nominal);
+        return cached != null ? cached : TypeEngine.super.concreteDescendants(nominal);
     }
 
     @Override
-    public Map<String, TypeDef> typesDef() {
+    public Map<String, TypeDef> typeDefs() {
         return types;
     }
 
@@ -86,7 +86,7 @@ public class TestTypeSystem implements AbstractTypeSystem {
     }
 
     public TypeAssertion assertThat(String expression) {
-        return new TypeAssertion(typeExpressionDef(expression));
+        return new TypeAssertion(parseDef(expression));
     }
 
     public TypeAssertion assertThat(OwnedTypeDef type) {
@@ -104,13 +104,13 @@ public class TestTypeSystem implements AbstractTypeSystem {
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
-        if (!(o instanceof AbstractTypeSystem that)) return false;
-        return Objects.equals(this.typesDef(), that.typesDef());
+        if (!(o instanceof TypeEngine that)) return false;
+        return Objects.equals(this.typeDefs(), that.typeDefs());
     }
 
     @Override
     public int hashCode() {
-        return java.util.Objects.hash(this.typesDef());
+        return java.util.Objects.hash(this.typeDefs());
     }
 
     @SuppressWarnings({"UnusedReturnValue", "unused"})
@@ -122,7 +122,7 @@ public class TestTypeSystem implements AbstractTypeSystem {
         }
 
         public TypeAssertion satisfies(String otherExpression) {
-            TypeDef other = typeExpressionDef(otherExpression);
+            TypeDef other = parseDef(otherExpression);
             if (!TestTypeSystem.this.satisfies(subject, other)) {
                 throw new AssertionError(String.format("Expected [%s] to satisfy [%s], but it did not.",
                         subject.repr(), other.repr()));
@@ -131,7 +131,7 @@ public class TestTypeSystem implements AbstractTypeSystem {
         }
 
         public TypeAssertion isAssignableTo(String otherExpression) {
-            OwnedTypeDef other = wrap(typeExpressionDef(otherExpression));
+            OwnedTypeDef other = wrap(parseDef(otherExpression));
             if (!TestTypeSystem.this.isAssignableTo(wrap(subject), other)) {
                 throw new AssertionError(String.format("Expected [%s] to be assignable from [%s], but it was not.",
                         subject.repr(), other.repr()));
@@ -140,7 +140,7 @@ public class TestTypeSystem implements AbstractTypeSystem {
         }
 
         public TypeAssertion isNotAssignableFrom(String otherExpression) {
-            OwnedTypeDef other = wrap(typeExpressionDef(otherExpression));
+            OwnedTypeDef other = wrap(parseDef(otherExpression));
             if (TestTypeSystem.this.isAssignableTo(wrap(subject), other)) {
                 throw new AssertionError(String.format("Expected [%s] NOT to be assignable from [%s], but it was.",
                         subject.repr(), other.repr()));
@@ -149,7 +149,7 @@ public class TestTypeSystem implements AbstractTypeSystem {
         }
 
         public TypeAssertion satisfiedBy(String otherExpression) {
-            TypeDef other = typeExpressionDef(otherExpression);
+            TypeDef other = parseDef(otherExpression);
             if (!TestTypeSystem.this.satisfies(other, subject)) {
                 throw new AssertionError(String.format("Expected [%s] to be satisfied by [%s], but it was not.",
                         subject.repr(), other.repr()));
@@ -158,7 +158,7 @@ public class TestTypeSystem implements AbstractTypeSystem {
         }
 
         public TypeAssertion notSatisfies(String otherExpression) {
-            TypeDef other = typeExpressionDef(otherExpression);
+            TypeDef other = parseDef(otherExpression);
             if (TestTypeSystem.this.satisfies(subject, other)) {
                 throw new AssertionError(String.format("Expected [%s] NOT to satisfy [%s], but it did.",
                         subject.repr(), other.repr()));
@@ -167,7 +167,7 @@ public class TestTypeSystem implements AbstractTypeSystem {
         }
 
         public TypeAssertion notSatisfiedBy(String otherExpression) {
-            TypeDef other = typeExpressionDef(otherExpression);
+            TypeDef other = parseDef(otherExpression);
             if (TestTypeSystem.this.satisfies(other, subject)) {
                 throw new AssertionError(String.format("Expected [%s] NOT to be satisfied by [%s], but it was.",
                         subject.repr(), other.repr()));
@@ -176,8 +176,10 @@ public class TestTypeSystem implements AbstractTypeSystem {
         }
 
         public TypeAssertion isEquivalentTo(String otherExpression) {
-            TypeDef other = typeExpressionDef(otherExpression);
-            if (!TestTypeSystem.this.isEquivalentTo(wrap(subject), wrap(other))) {
+            TypeDef other = parseDef(otherExpression);
+            boolean eq = (subject instanceof BottomType && other instanceof BottomType)
+                    || (isAssignableDef(subject, other) && isAssignableDef(other, subject));
+            if (!eq) {
                 throw new AssertionError(String.format("\nExpected [%s] to be equivalent to [%s], but it was not.\nSubject satisfies other: %s\nOther satisfies subject: %s",
                         subject.repr(), other.repr(),
                         TestTypeSystem.this.satisfies(subject, other),
@@ -206,7 +208,7 @@ public class TestTypeSystem implements AbstractTypeSystem {
                 throw new AssertionError("Subject is not a function: " + subject.repr());
             }
             List<TypeDef> argTypes = Arrays.stream(args)
-                    .map(TestTypeSystem.this::typeExpressionDef)
+                    .map(TestTypeSystem.this::parseDef)
                     .collect(Collectors.toList());
             return new ReturnTypeAssertion(
                     func.evaluate(TestTypeSystem.this, argTypes),
@@ -223,7 +225,7 @@ public class TestTypeSystem implements AbstractTypeSystem {
         }
 
         public TypeAssertion intersect(String s) {
-            return new TypeAssertion(TestTypeSystem.this.intersectDef(subject, typeExpressionDef(s)));
+            return new TypeAssertion(TestTypeSystem.this.intersectDefs(subject, parseDef(s)));
         }
 
         public TypeAssertion concat(String s) {

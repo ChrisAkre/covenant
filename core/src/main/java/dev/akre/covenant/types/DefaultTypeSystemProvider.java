@@ -17,7 +17,7 @@ public final class DefaultTypeSystemProvider implements TypeSystemProvider {
 
     @Override
     public TypeSystemBuilder builder(TypeSystem base) {
-        if (base instanceof AbstractTypeSystem ats) {
+        if (base instanceof TypeEngine ats) {
             return new TypeSystemBuilderImpl(ats);
         }
         throw new TypeValidationException("Unsupported TypeSystem implementation: " + base);

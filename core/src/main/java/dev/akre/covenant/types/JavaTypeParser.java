@@ -19,11 +19,11 @@ import java.util.List;
  * Parser that translates a Java type (via Jackson 3 JavaType/reflection) into a Covenant TypeDef.
  */
 public class JavaTypeParser {
-    private final AbstractTypeSystem system;
+    private final TypeEngine system;
     private final ObjectMapper mapper;
     private final BasicClassIntrospector introspector;
 
-    public JavaTypeParser(AbstractTypeSystem system) {
+    public JavaTypeParser(TypeEngine system) {
         JavaTypeSystem.checkContract(system);
         this.system = system;
         this.mapper = JsonMapper.builder().build();

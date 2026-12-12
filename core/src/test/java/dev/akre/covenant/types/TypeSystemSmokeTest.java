@@ -50,7 +50,7 @@ public class TypeSystemSmokeTest {
 
     @Test
     public void testJsonTypeSystem() {
-        AbstractTypeSystem json = JsonTypeSystem.INSTANCE;
+        TypeEngine json = JsonTypeSystem.INSTANCE;
         assertNotNull(json.type("String"));
         assertNotNull(json.type("Number"));
         assertNotNull(json.type("Int"));
