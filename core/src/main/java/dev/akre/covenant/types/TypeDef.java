@@ -14,11 +14,11 @@ public sealed interface TypeDef
 
     String repr();
 
-    boolean satisfiesOther(AbstractTypeSystem system, TypeDef other);
+    boolean satisfiesOther(TypeEngine system, TypeDef other);
 
-    Collection<TypeDef> prune(AbstractTypeSystem system, TypeDef typeDef);
+    Collection<TypeDef> prune(TypeEngine system, TypeDef typeDef);
 
-    Collection<TypeDef> graft(AbstractTypeSystem system, TypeDef typeDef);
+    Collection<TypeDef> graft(TypeEngine system, TypeDef typeDef);
 
-    Collection<TypeDef> invert(AbstractTypeSystem system);
+    Collection<TypeDef> invert(TypeEngine system);
 }

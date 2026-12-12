@@ -16,7 +16,7 @@ public class DynamicConstraintTest {
             return new Parser.Failure<>("Not #custom", input);
         };
 
-        AbstractTypeSystem system = new TypeSystemBuilderImpl(JsonTypeSystem.INSTANCE)
+        TypeEngine system = new TypeSystemBuilderImpl(JsonTypeSystem.INSTANCE)
                 .registerConstraint(customParser)
                 .build();
 

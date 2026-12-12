@@ -424,7 +424,7 @@ public final class TypeParser {
         return s;
     }
 
-    public TypeDef parseDef(AbstractTypeSystem system, String expression) {
+    public TypeDef parseDef(TypeEngine system, String expression) {
         TypeExpr expr = parse(expression);
         return new Bindings(system).resolve(expr);
     }

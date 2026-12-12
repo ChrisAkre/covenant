@@ -56,7 +56,7 @@ public record GenericTypeDef(
     }
 
     @Override
-    public boolean satisfiesOther(AbstractTypeSystem system, TypeDef other) {
+    public boolean satisfiesOther(TypeEngine system, TypeDef other) {
         if (other instanceof LengthConstraint lc) {
             return lc.isSatisfiedBy(this);
         }
@@ -89,7 +89,7 @@ public record GenericTypeDef(
     }
 
     @Override
-    public Collection<TypeDef> prune(AbstractTypeSystem system, TypeDef other) {
+    public Collection<TypeDef> prune(TypeEngine system, TypeDef other) {
         if (this.satisfiesOther(system, other)) {
             return Set.of(this);
         } else if (other.satisfiesOther(system, this)) {
@@ -113,7 +113,7 @@ public record GenericTypeDef(
     }
 
     @Override
-    public Collection<TypeDef> graft(AbstractTypeSystem system, TypeDef other) {
+    public Collection<TypeDef> graft(TypeEngine system, TypeDef other) {
         if (this.satisfiesOther(system, other)) {
             return Set.of(other);
         } else if (other.satisfiesOther(system, this)) {
@@ -134,7 +134,7 @@ public record GenericTypeDef(
     }
 
     @Override
-    public Collection<TypeDef> invert(AbstractTypeSystem system) {
+    public Collection<TypeDef> invert(TypeEngine system) {
         return null;
     }
 

@@ -56,7 +56,7 @@ public record StringConstraint(Operator operator, String value) implements Value
     }
 
     @Override
-    public Collection<TypeDef> prune(AbstractTypeSystem system, TypeDef def) {
+    public Collection<TypeDef> prune(TypeEngine system, TypeDef def) {
         if (!(def instanceof StringConstraint other)) return null;
         if (this.equals(other)) return Set.of(this);
 
@@ -69,7 +69,7 @@ public record StringConstraint(Operator operator, String value) implements Value
     }
 
     @Override
-    public Collection<TypeDef> graft(AbstractTypeSystem system, TypeDef def) {
+    public Collection<TypeDef> graft(TypeEngine system, TypeDef def) {
         if (!(def instanceof StringConstraint other)) return null;
         if (this.equals(other)) return Set.of(this);
 
@@ -79,7 +79,7 @@ public record StringConstraint(Operator operator, String value) implements Value
     }
 
     @Override
-    public Collection<TypeDef> invert(AbstractTypeSystem system) {
+    public Collection<TypeDef> invert(TypeEngine system) {
         Operator invOp =
                 switch (operator) {
                     case EQ -> Operator.NEQ;
@@ -94,10 +94,9 @@ public record StringConstraint(Operator operator, String value) implements Value
     }
 
     @Override
-    public boolean satisfiesOther(AbstractTypeSystem system, TypeDef other) {
+    public boolean satisfiesOther(TypeEngine system, TypeDef other) {
         if (!(other instanceof StringConstraint(Operator otherOperator, String otherValue))) {
-            return system.find("String")
-                    .map(base -> system.satisfies(((OwnedTypeDef) base).def(), other))
+            return system.findDef("String").map(base -> system.satisfies(base, other))
                     .orElse(false);
         }
         return this.operator.satisfies(otherOperator, this.value, otherValue);
