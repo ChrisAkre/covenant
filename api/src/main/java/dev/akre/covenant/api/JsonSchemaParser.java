@@ -89,13 +89,13 @@ public class JsonSchemaParser {
                     case "string" -> {
                         Type type = system.type("String");
                         if (schema.has("pattern")) {
-                            type = system.intersect(type, system.matching(schema.get("pattern").asString()));
+                            type = type.intersect(system.matching(schema.get("pattern").asString()));
                         }
                         if (schema.has("minLength")) {
-                            type = system.intersect(type, system.minLength(schema.get("minLength").asInt()));
+                            type = type.intersect(system.minLength(schema.get("minLength").asInt()));
                         }
                         if (schema.has("maxLength")) {
-                            type = system.intersect(type, system.maxLength(schema.get("maxLength").asInt()));
+                            type = type.intersect(system.maxLength(schema.get("maxLength").asInt()));
                         }
                         yield type;
                     }
@@ -125,15 +125,15 @@ public class JsonSchemaParser {
         }
 
         if (schema.has("anyOf")) {
-            return system.union(schema.get("anyOf").valueStream().map(this::parse).toArray(Type[]::new));
+            return system.unionAll(schema.get("anyOf").valueStream().map(this::parse).toList());
         }
 
         if (schema.has("allOf")) {
-            return system.intersect(schema.get("allOf").valueStream().map(this::parse).toArray(Type[]::new));
+            return system.intersectAll(schema.get("allOf").valueStream().map(this::parse).toList());
         }
 
         if (schema.has("oneOf")) {
-            return system.union(schema.get("oneOf").valueStream().map(this::parse).toArray(Type[]::new));
+            return system.unionAll(schema.get("oneOf").valueStream().map(this::parse).toList());
         }
 
         if (schema.has("not")) {
@@ -172,10 +172,10 @@ public class JsonSchemaParser {
 
         Type arrayType = system.template("Array").construct(params);
         if (schema.has("minItems")) {
-            arrayType = system.intersect(arrayType, system.minLength(schema.get("minItems").asInt()));
+            arrayType = arrayType.intersect(system.minLength(schema.get("minItems").asInt()));
         }
         if (schema.has("maxItems")) {
-            arrayType = system.intersect(arrayType, system.maxLength(schema.get("maxItems").asInt()));
+            arrayType = arrayType.intersect(system.maxLength(schema.get("maxItems").asInt()));
         }
 
         return arrayType;

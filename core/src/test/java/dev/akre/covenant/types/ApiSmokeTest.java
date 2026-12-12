@@ -113,6 +113,14 @@ public class ApiSmokeTest {
         // Complex: Int and String are both disjoint from Null, so ~Null simplifies away
         Type complex = stringType.union(intType).intersect(notNull);
         assertEquals("Int | String", complex.repr());
+
+        // Varargs union / intersect directly on Type
+        Type tripleUnion = stringType.union(intType, nullType);
+        assertEquals(3, tripleUnion.unionBranches().size());
+        Type bounded = ts.type("Number").intersect(
+                ts.numericBound(BoundOp.GT, 0),
+                ts.numericBound(BoundOp.LT, 10));
+        assertTrue(bounded.isEquivalentTo(ts.expression("Number & gt 0 & lt 10")));
     }
 
     @Test

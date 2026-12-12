@@ -445,8 +445,7 @@ public class JsonPathEvaluatorVisitor extends JsonPathBaseVisitor<Type> {
     }
 
     private Type excludeLiteralFromTop(JsonPathParser.LiteralContext lit) {
-        Type jsonUnion = typeSystem.union(
-                typeSystem.type("Null"),
+        Type jsonUnion = typeSystem.type("Null").union(
                 typeSystem.type("Bool"),
                 typeSystem.type("Number"),
                 typeSystem.type("String"),

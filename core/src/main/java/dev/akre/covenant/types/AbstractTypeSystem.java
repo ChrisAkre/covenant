@@ -278,12 +278,14 @@ public interface AbstractTypeSystem extends TypeSystem {
                 def.parameters().stream().map(this::wrap).map(Type.class::cast).toList());
     }
 
-    default Type intersect(Type... types) {
-        return wrap(intersectDef(Arrays.stream(types).map(this::unwrap).toArray(TypeDef[]::new)));
+    @Override
+    default Type intersectAll(Collection<? extends Type> types) {
+        return wrap(intersectDef(types.stream().map(this::unwrap).toArray(TypeDef[]::new)));
     }
 
-    default Type union(Type... types) {
-        return wrap(unionDef(Arrays.stream(types).map(this::unwrap).toArray(TypeDef[]::new)));
+    @Override
+    default Type unionAll(Collection<? extends Type> types) {
+        return wrap(unionDef(types.stream().map(this::unwrap).toArray(TypeDef[]::new)));
     }
 
     default OwnedTypeDef negate(OwnedTypeDef type) {
