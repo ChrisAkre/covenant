@@ -39,7 +39,7 @@ public final class StructuralTypeUtils {
 
                 if (pos1.variadic()) {
                     if (!pos2.variadic()) {
-                        if (!system.satisfies(system.unionDefs(type1, nullType), type2)) {
+                        if (!system.satisfies(system.union(type1, nullType), type2)) {
                             return false;
                         }
                         j++;
@@ -53,8 +53,8 @@ public final class StructuralTypeUtils {
                         TypeDefParam rem = self.parameters().get(i);
                         if (rem instanceof TypeDefParam.Positional remPos) {
                             TypeDef t = rem.type();
-                            TypeDef sourceType = remPos.variadic() ? system.unionDefs(t, nullType) : t;
-                            if (!system.satisfies(sourceType, system.unionDefs(type2, nullType))) return false;
+                            TypeDef sourceType = remPos.variadic() ? system.union(t, nullType) : t;
+                            if (!system.satisfies(sourceType, system.union(type2, nullType))) return false;
                         }
                         i++;
                     }
@@ -100,7 +100,7 @@ public final class StructuralTypeUtils {
                 }
                 
                 if (!overlappingConstraints.isEmpty()) {
-                    TypeDef requiredType = overlappingConstraints.size() == 1 ? overlappingConstraints.get(0) : system.intersectDefs(overlappingConstraints.toArray(new TypeDef[0]));
+                    TypeDef requiredType = overlappingConstraints.size() == 1 ? overlappingConstraints.get(0) : system.intersect(overlappingConstraints);
                     if (!system.satisfies(c1.type(), requiredType)) return false;
                 }
                 
@@ -158,7 +158,7 @@ public final class StructuralTypeUtils {
             TypeDefParam p2 = (j < other.parameters().size()) ? other.parameters().get(j) : null;
 
             if (p1 instanceof TypeDefParam.Positional pos1 && p2 instanceof TypeDefParam.Positional pos2) {
-                TypeDef res = system.intersectDefs(pos1.type(), pos2.type());
+                TypeDef res = system.intersect(pos1.type(), pos2.type());
                 if (system.bottomDef().equals(res)) return Set.of();
                 merged.add(new TypeDefParam.Positional(res, pos1.index(), pos1.variadic() && pos2.variadic()));
                 if (!pos1.variadic()) i++;
@@ -167,19 +167,19 @@ public final class StructuralTypeUtils {
             } else if (p1 instanceof TypeDefParam.Positional pos1 && pos1.variadic()) {
                 TypeDef t2 = (p2 != null) ? p2.type() : other.spreadParam();
                 if (p2 == null && system.bottomDef().equals(t2)) { i++; continue; }
-                TypeDef res = system.intersectDefs(pos1.type(), t2);
+                TypeDef res = system.intersect(pos1.type(), t2);
                 if (system.bottomDef().equals(res)) return Set.of();
                 merged.add(new TypeDefParam.Positional(res, pos1.index(), p2 == null && otherOpen));
                 if (p2 != null) j++; else i++;
             } else if (p2 instanceof TypeDefParam.Positional pos2 && pos2.variadic()) {
                 TypeDef t1 = (p1 != null) ? p1.type() : self.spreadParam();
                 if (p1 == null && system.bottomDef().equals(t1)) { j++; continue; }
-                TypeDef res = system.intersectDefs(t1, pos2.type());
+                TypeDef res = system.intersect(t1, pos2.type());
                 if (system.bottomDef().equals(res)) return Set.of();
                 merged.add(new TypeDefParam.Positional(res, pos2.index(), p1 == null && selfOpen));
                 if (p1 != null) i++; else j++;
             } else if (p1 instanceof TypeDefParam.Spread s1 && p2 instanceof TypeDefParam.Spread s2) {
-                TypeDef res = system.intersectDefs(s1.type(), s2.type());
+                TypeDef res = system.intersect(s1.type(), s2.type());
                 if (!system.bottomDef().equals(res)) merged.add(new TypeDefParam.Spread(res));
                 i++; j++;
             } else {
@@ -206,7 +206,7 @@ public final class StructuralTypeUtils {
                 TypeDef t1 = n1.type();
                 if (tp2 instanceof TypeDefParam.Named n2) {
                     TypeDef t2 = n2.type();
-                    TypeDef intersected = system.intersectDefs(t1, t2);
+                    TypeDef intersected = system.intersect(t1, t2);
                     if (system.bottomDef().equals(intersected)) return Set.of();
                     mergedParams.add(new TypeDefParam.Named(
                             intersected,
@@ -221,7 +221,7 @@ public final class StructuralTypeUtils {
                         }
                     }
                     TypeDef t2 = constraintType != null ? constraintType : t2Spread;
-                    TypeDef intersected = system.intersectDefs(t1, t2);
+                    TypeDef intersected = system.intersect(t1, t2);
                     if (system.bottomDef().equals(intersected)) return Set.of();
                     mergedParams.add(new TypeDefParam.Named(intersected, n1.name(), n1.optional()));
                 }
@@ -231,14 +231,14 @@ public final class StructuralTypeUtils {
                 TypeDef t1 = c1.type();
                 if (tp2 instanceof TypeDefParam.Constrained c2) {
                     TypeDef t2 = c2.type();
-                    TypeDef intersected = system.intersectDefs(t1, t2);
+                    TypeDef intersected = system.intersect(t1, t2);
                     if (system.bottomDef().equals(intersected)) return Set.of();
                     mergedParams.add(new TypeDefParam.Constrained(
                             intersected,
                             c1.constraint(),
                             c1.optional() && c2.optional()));
                 } else {
-                    TypeDef intersected = system.intersectDefs(t1, t2Spread);
+                    TypeDef intersected = system.intersect(t1, t2Spread);
                     if (system.bottomDef().equals(intersected)) return Set.of();
                     mergedParams.add(new TypeDefParam.Constrained(
                             intersected, c1.constraint(), c1.optional()));
@@ -259,13 +259,13 @@ public final class StructuralTypeUtils {
                     }
                 }
                 TypeDef t1 = constraintType != null ? constraintType : t1Spread;
-                TypeDef intersected = system.intersectDefs(t2, t1);
+                TypeDef intersected = system.intersect(t2, t1);
                 if (system.bottomDef().equals(intersected)) return Set.of();
                 mergedParams.add(new TypeDefParam.Named(intersected, n2.name(), n2.optional()));
             } else if (tp2 instanceof TypeDefParam.Constrained c2) {
                 if (processedConstrained.contains(c2.constraint())) continue;
                 TypeDef t2 = c2.type();
-                TypeDef intersected = system.intersectDefs(t2, t1Spread);
+                TypeDef intersected = system.intersect(t2, t1Spread);
                 if (system.bottomDef().equals(intersected)) return Set.of();
                 mergedParams.add(new TypeDefParam.Constrained(
                             intersected, c2.constraint(), c2.optional()));
@@ -273,7 +273,7 @@ public final class StructuralTypeUtils {
         }
 
         if (thisOpen && otherOpen) {
-            TypeDef intersected = system.intersectDefs(t1Spread, t2Spread);
+            TypeDef intersected = system.intersect(t1Spread, t2Spread);
             if (!system.bottomDef().equals(intersected)) {
                 mergedParams.add(new TypeDefParam.Spread(intersected));
             }
@@ -302,9 +302,9 @@ public final class StructuralTypeUtils {
                     TypeDefParam p1 = self.parameters().get(i);
                     TypeDefParam p2 = other.parameters().get(i);
                     if (p1 instanceof TypeDefParam.Positional pos1 && p2 instanceof TypeDefParam.Positional pos2) {
-                        merged.add(new TypeDefParam.Positional(system.unionDefs(pos1.type(), pos2.type()), pos1.index(), pos1.variadic()));
+                        merged.add(new TypeDefParam.Positional(system.union(pos1.type(), pos2.type()), pos1.index(), pos1.variadic()));
                     } else if (p1 instanceof TypeDefParam.Spread s1 && p2 instanceof TypeDefParam.Spread s2) {
-                        merged.add(new TypeDefParam.Spread(system.unionDefs(s1.type(), s2.type())));
+                        merged.add(new TypeDefParam.Spread(system.union(s1.type(), s2.type())));
                     }
                 }
                 return Set.of(new GenericTypeDef(self.template(), self.pattern(), merged));
@@ -354,12 +354,12 @@ public final class StructuralTypeUtils {
                     if (tp1 instanceof TypeDefParam.Named n1) {
                         TypeDefParam.Named n2 = (TypeDefParam.Named) other.findNamed(n1.name());
                         mergedParams.add(new TypeDefParam.Named(
-                                system.unionDefs(n1.type(), n2.type()),
+                                system.union(n1.type(), n2.type()),
                                 n1.name(), n1.optional()));
                     } else if (tp1 instanceof TypeDefParam.Constrained c1) {
                         TypeDefParam.Constrained c2 = (TypeDefParam.Constrained) other.findConstrained(c1.constraint());
                         mergedParams.add(new TypeDefParam.Constrained(
-                                system.unionDefs(c1.type(), c2.type()),
+                                system.union(c1.type(), c2.type()),
                                 c1.constraint(), c1.optional()));
                     } else if (tp1 instanceof TypeDefParam.Spread s1) {
                         TypeDefParam tp2Spread = other.parameters().stream()
@@ -367,7 +367,7 @@ public final class StructuralTypeUtils {
                                 .findFirst()
                                 .get();
                         mergedParams.add(new TypeDefParam.Spread(
-                                system.unionDefs(s1.type(), tp2Spread.type())));
+                                system.union(s1.type(), tp2Spread.type())));
                     }
                 }
                 return Set.of(new GenericTypeDef(self.template(), self.pattern(), mergedParams));

@@ -32,17 +32,17 @@ public record Bindings(TypeEngine system, Map<String, TypeDef> values) {
         return switch (expr) {
             //            case null -> null; # If we have a null, it's an error
             case TypeExpr.UnionExpr u ->
-                system.unionDefs(u.members().stream().map(this::resolve).toArray(TypeDef[]::new));
+                system.union(u.members().stream().map(this::resolve).toList());
 
             case TypeExpr.IntersectionExpr i ->
-                system.intersectDefs(i.members().stream().map(this::resolve).toArray(TypeDef[]::new));
+                system.intersect(i.members().stream().map(this::resolve).toList());
 
             case TypeExpr.NegationExpr n -> system.negateDef(resolve(n.inner()));
 
             case TypeExpr.RefExpr r -> {
                 String name = r.name();
                 if (name.equals("true") || name.equals("false")) {
-                    yield system.intersectDefs(
+                    yield system.intersect(
                             resolve(new TypeExpr.RefExpr("Bool")),
                             new BooleanConstraint(ValueConstraint.Operator.EQ, Boolean.parseBoolean(name)));
                 }
@@ -80,15 +80,15 @@ public record Bindings(TypeEngine system, Map<String, TypeDef> values) {
 
             case TypeExpr.SymbolExpr s -> new SymbolType(s.symbol());
             case TypeExpr.StringExpr s ->
-                system.intersectDefs(
+                system.intersect(
                         resolve(new TypeExpr.RefExpr("String")),
                         new StringConstraint(ValueConstraint.Operator.EQ, s.value()));
             case TypeExpr.IntExpr i ->
-                system.intersectDefs(
+                system.intersect(
                         resolve(new TypeExpr.RefExpr("Int")),
                         new NumberConstraint(ValueConstraint.Operator.EQ, i.value()));
             case TypeExpr.FloatExpr f ->
-                system.intersectDefs(
+                system.intersect(
                         resolve(new TypeExpr.RefExpr("Float")),
                         new NumberConstraint(
                                 ValueConstraint.Operator.EQ,
@@ -117,7 +117,7 @@ public record Bindings(TypeEngine system, Map<String, TypeDef> values) {
             case TypeExpr.NullExpr __ -> system.nilDef();
             case TypeExpr.SpreadExpr __ -> system.topDef();
             case TypeExpr.TupleExpr t ->
-                system.intersectDefs(t.members().stream().map(this::resolve).toArray(TypeDef[]::new));
+                system.intersect(t.members().stream().map(this::resolve).toList());
         };
     }
 

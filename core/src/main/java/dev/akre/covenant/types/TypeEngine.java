@@ -11,9 +11,7 @@ import dev.akre.covenant.api.TypeParameter;
 import dev.akre.covenant.api.TypeSystem;
 import dev.akre.covenant.api.TypeSystemException;
 import dev.akre.covenant.api.TypeValidationException;
-import dev.akre.covenant.types.parser.Parser;
 import java.math.BigDecimal;
-import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
@@ -31,11 +29,10 @@ import java.util.stream.Stream;
 /**
  * Internal Covenant type engine extending the public {@link TypeSystem} API.
  * <p>
- * Internal {@link TypeDef} algebra methods use distinct {@code *Def}/{@code *Defs} names so they
- * never collide with {@link TypeSystem} methods, while the default {@link TypeSystem} methods act
- * as the thin ownership-checked adapter via {@link OwnedTypeDef}.
+ * Pure {@link TypeDef} algebra methods use typed signatures (or {@code *Def} names where needed to
+ * distinguish from {@link TypeSystem} getters), while the default {@link TypeSystem} methods act as
+ * the thin ownership-checked adapter via {@link OwnedTypeDef}.
  */
-@SuppressWarnings("unused")
 public interface TypeEngine extends TypeSystem {
 
     // --- Core Engine State ---
@@ -49,10 +46,6 @@ public interface TypeEngine extends TypeSystem {
     TypeDef bottomDef();
 
     TypeDef nilDef();
-
-    default List<Parser<TypeExpr>> customConstraints() {
-        return List.of();
-    }
 
     default Optional<TypeDef> findDef(String name) {
         return Optional.ofNullable(typeDefs().get(name));
@@ -124,13 +117,9 @@ public interface TypeEngine extends TypeSystem {
         return template.constructor().construct(this, template, parameters);
     }
 
-    default TypeDef evaluateDef(String name, TypeDef... args) {
-        return evaluateDef(typeDefs().get(name), args);
-    }
-
-    default TypeDef evaluateDef(TypeDef fn, TypeDef... args) {
+    default TypeDef evaluateDef(TypeDef fn, List<TypeDef> args) {
         if (fn instanceof ApplicableDef applicable) {
-            return applicable.evaluate(this, List.of(args));
+            return applicable.evaluate(this, args);
         }
         return bottomDef();
     }
@@ -140,43 +129,55 @@ public interface TypeEngine extends TypeSystem {
     }
 
     default boolean satisfies(TypeDef self, TypeDef other) {
-        return intersectDefs(self, negateDef(other)).equals(bottomDef());
+        return intersect(self, negateDef(other)).equals(bottomDef());
     }
 
     default boolean isAssignableDef(TypeDef self, TypeDef other) {
         return !bottomDef().equals(self) && satisfies(self, other);
     }
 
-    default TypeDef unionDefs(TypeDef... types) {
-        return Arrays.stream(types).flatMap(TypeSystemUtils::unionStream).collect(unionCollector(this));
+    default TypeDef union(TypeDef first, TypeDef... rest) {
+        return Stream.concat(Stream.of(first), Stream.of(rest))
+                .flatMap(TypeSystemUtils::unionStream)
+                .collect(unionCollector(this));
     }
 
-    default TypeDef intersectDefs(TypeDef... types) {
-        if (types.length == 0) {
-            return topDef();
-        } else if (Arrays.asList(types).contains(bottomDef())) {
-            return bottomDef();
-        } else if (Arrays.stream(types).allMatch(ApplicableDef.class::isInstance)) {
-            return intersectFunctions(types);
-        } else {
-            return intersectTypes(types);
+    default TypeDef union(Collection<? extends TypeDef> types) {
+        return types.stream()
+                .flatMap(TypeSystemUtils::unionStream)
+                .collect(unionCollector(this));
+    }
+
+    default TypeDef intersect(TypeDef first, TypeDef... rest) {
+        if (rest.length == 0) {
+            return first;
         }
+        List<TypeDef> all = new java.util.ArrayList<>(1 + rest.length);
+        all.add(first);
+        Collections.addAll(all, rest);
+        return intersect(all);
     }
 
-    default TypeDef intersectTypes(TypeDef[] types) {
+    default TypeDef intersect(Collection<? extends TypeDef> types) {
+        if (types.isEmpty()) {
+            return topDef();
+        }
+        if (types.contains(bottomDef())) {
+            return bottomDef();
+        }
+        if (types.stream().allMatch(ApplicableDef.class::isInstance)) {
+            return new FunctionType(types.stream()
+                    .flatMap(TypeSystemUtils::signatureStream)
+                    .collect(Collectors.toCollection(LinkedHashSet::new)));
+        }
         BinaryOperator<TypeDef> intersectWith = (self, other) -> Stream.of(self, other)
                 .flatMap(TypeSystemUtils::intersectionStream)
                 .collect(NormalizerUtils.intersectionCollector(this));
 
-        return Arrays.stream(types)
+        return types.stream()
+                .map(TypeDef.class::cast)
                 .reduce(cartesianProduct(intersectWith, bottomDef(), unionCollector(this)))
                 .orElseGet(this::topDef);
-    }
-
-    default TypeDef intersectFunctions(TypeDef[] types) {
-        return new FunctionType(Arrays.stream(types)
-                .flatMap(TypeSystemUtils::signatureStream)
-                .collect(Collectors.toCollection(LinkedHashSet::new)));
     }
 
     default TypeDef negateDef(TypeDef type) {
@@ -184,19 +185,19 @@ public interface TypeEngine extends TypeSystem {
             case UnionType u ->
                 u.members().stream()
                         .map(this::negateDef)
-                        .reduce(this::intersectDefs)
+                        .reduce(this::intersect)
                         .orElseGet(this::topDef);
             case IntersectionType i ->
                 i.members().stream()
                         .map(this::negateDef)
-                        .reduce(this::unionDefs)
+                        .reduce(this::union)
                         .orElseGet(this::bottomDef);
             case NegationType n -> n.inner();
             case TopType __ -> bottomDef();
             case BottomType __ -> topDef();
             default ->
                 ofNullable(type.invert(this))
-                        .map(c -> c.stream().reduce(this::unionDefs).orElseGet(this::bottomDef))
+                        .map(c -> c.stream().reduce(this::union).orElseGet(this::bottomDef))
                         .orElseGet(() -> new NegationType(type));
         };
     }
@@ -214,29 +215,21 @@ public interface TypeEngine extends TypeSystem {
     }
 
     default TypeDef unwrap(Type type) {
-        if (type == null) {
-            return null;
-        }
+        Objects.requireNonNull(type, "type must not be null");
         if (type instanceof OwnedTypeDef o && o.system() == this) {
             return o.def();
         }
         throw new TypeSystemException("Type does not belong to this TypeSystem");
     }
 
-    default TypeDef[] unwrap(Type... types) {
-        TypeDef[] defs = new TypeDef[types.length];
-        for (int i = 0; i < types.length; i++) {
-            defs[i] = unwrap(types[i]);
-        }
-        return defs;
-    }
-
-    default List<TypeDef> unwrap(List<Type> types) {
-        return types == null ? null : types.stream().map(this::unwrap).toList();
+    default List<TypeDef> unwrap(Collection<? extends Type> types) {
+        Objects.requireNonNull(types, "types must not be null");
+        return types.stream().map(this::unwrap).toList();
     }
 
     default List<TypeDefParam> unwrapParams(List<TypeParameter> parameters) {
-        return parameters == null ? null : parameters.stream()
+        Objects.requireNonNull(parameters, "parameters must not be null");
+        return parameters.stream()
                 .map(p -> (TypeDefParam) switch (p) {
                     case TypeParameter.Positional pos ->
                             new TypeDefParam.Positional(unwrap(pos.type()), pos.index(), pos.variadic());
@@ -269,10 +262,6 @@ public interface TypeEngine extends TypeSystem {
 
     @Override
     default Type expression(String expression) {
-        return wrap(parseDef(expression));
-    }
-
-    default OwnedTypeDef typeExpression(String expression) {
         return wrap(parseDef(expression));
     }
 
@@ -334,45 +323,25 @@ public interface TypeEngine extends TypeSystem {
 
     @Override
     default Type unionAll(Collection<? extends Type> types) {
-        return wrap(unionDefs(types.stream().map(this::unwrap).toArray(TypeDef[]::new)));
+        return wrap(union(unwrap(types)));
     }
 
     @Override
     default Type intersectAll(Collection<? extends Type> types) {
-        return wrap(intersectDefs(types.stream().map(this::unwrap).toArray(TypeDef[]::new)));
-    }
-
-    default OwnedTypeDef negate(OwnedTypeDef type) {
-        return wrap(negateDef(unwrap(type)));
-    }
-
-    default OwnedTypeDef construct(String name, List<TypeParameter> parameters) {
-        return wrap(constructDef(name, unwrapParams(parameters)));
+        return wrap(intersect(unwrap(types)));
     }
 
     @Override
     default OwnedTypeDef evaluate(String name, Type... args) {
-        return wrap(evaluateDef(name, unwrap(args)));
-    }
-
-    default OwnedTypeDef evaluate(Type fn, Type... args) {
-        return wrap(evaluateDef(unwrap(fn), unwrap(args)));
-    }
-
-    default List<Type.TypeFunction.Overload> overloads(OwnedTypeDef type, Type... args) {
-        if (unwrap(type) instanceof ApplicableDef func) {
-            List<TypeDef> argDefs = Arrays.asList(unwrap(args));
-            return func.overloads(this, argDefs).stream().map(this::wrap).toList();
-        }
-        throw new UnsupportedOperationException("Type " + unwrap(type).getClass() + " is not an ApplicableDef");
+        return wrap(evaluateDef(typeDefs().get(name), unwrap(List.of(args))));
     }
 
     @Override
     default OwnedTypeDef adopt(Type type) {
-        if (type instanceof OwnedTypeDef o) {
-            return wrap(unwrap(o));
+        if (type instanceof OwnedTypeDef o && o.system() == this) {
+            return o;
         }
-        throw new TypeSystemException("Cannot adopt type not managed by Covenant: " + type);
+        throw new TypeSystemException("Type does not belong to this TypeSystem: " + type);
     }
 
     // --- Programmatic Literals & Built-in Constraint Factories ---
@@ -381,20 +350,20 @@ public interface TypeEngine extends TypeSystem {
     default Type literal(Type baseType, String value) {
         Objects.requireNonNull(baseType, "baseType must not be null");
         Objects.requireNonNull(value, "value must not be null");
-        return wrap(intersectDefs(unwrap(baseType), new StringConstraint(ValueConstraint.Operator.EQ, value)));
+        return wrap(intersect(unwrap(baseType), new StringConstraint(ValueConstraint.Operator.EQ, value)));
     }
 
     @Override
     default Type literal(Type baseType, long value) {
         Objects.requireNonNull(baseType, "baseType must not be null");
-        return wrap(intersectDefs(
+        return wrap(intersect(
                 unwrap(baseType), new NumberConstraint(ValueConstraint.Operator.EQ, BigDecimal.valueOf(value))));
     }
 
     @Override
     default Type literal(Type baseType, double value) {
         Objects.requireNonNull(baseType, "baseType must not be null");
-        return wrap(intersectDefs(
+        return wrap(intersect(
                 unwrap(baseType), new NumberConstraint(ValueConstraint.Operator.EQ, BigDecimal.valueOf(value))));
     }
 
@@ -402,13 +371,13 @@ public interface TypeEngine extends TypeSystem {
     default Type literal(Type baseType, BigDecimal value) {
         Objects.requireNonNull(baseType, "baseType must not be null");
         Objects.requireNonNull(value, "value must not be null");
-        return wrap(intersectDefs(unwrap(baseType), new NumberConstraint(ValueConstraint.Operator.EQ, value)));
+        return wrap(intersect(unwrap(baseType), new NumberConstraint(ValueConstraint.Operator.EQ, value)));
     }
 
     @Override
     default Type literal(Type baseType, boolean value) {
         Objects.requireNonNull(baseType, "baseType must not be null");
-        return wrap(intersectDefs(unwrap(baseType), new BooleanConstraint(ValueConstraint.Operator.EQ, value)));
+        return wrap(intersect(unwrap(baseType), new BooleanConstraint(ValueConstraint.Operator.EQ, value)));
     }
 
     @Override

@@ -42,7 +42,7 @@ public sealed interface NominalDef extends TypeDef permits AtomType, TopType, Bo
                     && !otherNominal.domain().isEmpty()) {
                 return Set.of(expandClosedAbstract(system, otherNominal, this));
             }
-            return Set.of(system.unionDefs(NormalizerUtils.greatestLowerBounds(system, this, other).toArray(new TypeDef[0])));
+            return Set.of(system.union(NormalizerUtils.greatestLowerBounds(system, this, other)));
         }
         return null;
     }
@@ -50,16 +50,16 @@ public sealed interface NominalDef extends TypeDef permits AtomType, TopType, Bo
     private static TypeDef expandClosedAbstract(
             TypeEngine system, NominalDef abstractDomain, NominalDef other) {
         Set<TypeDef> domainParents = abstractDomain.parents(system);
-        TypeDef[] branches = abstractDomain.domain().stream()
+        List<TypeDef> branches = abstractDomain.domain().stream()
                 .map(member -> {
                     List<TypeDef> parts = new ArrayList<>(domainParents.size() + 2);
                     parts.add(other);
                     parts.addAll(domainParents);
                     parts.add(member);
-                    return system.intersectDefs(parts.toArray(TypeDef[]::new));
+                    return system.intersect(parts);
                 })
-                .toArray(TypeDef[]::new);
-        return system.unionDefs(branches);
+                .toList();
+        return system.union(branches);
     }
 
     @Override
@@ -83,19 +83,19 @@ public sealed interface NominalDef extends TypeDef permits AtomType, TopType, Bo
                 }
                 TypeDef negatedDomain = domain().stream()
                         .map(system::negateDef)
-                        .reduce(system::intersectDefs)
+                        .reduce(system::intersect)
                         .orElseGet(system::topDef);
                 unionBranches.add(negatedDomain);
-                return Set.of(system.unionDefs(unionBranches.toArray(TypeDef[]::new)));
+                return Set.of(system.union(unionBranches));
             }
 
-            TypeDef[] negatedChildren = system.typeDefs().values().stream()
+            List<TypeDef> negatedChildren = system.typeDefs().values().stream()
                     .filter(t -> t instanceof NominalDef n && n.parentNames().contains(name()))
                     .map(system::negateDef)
-                    .toArray(TypeDef[]::new);
+                    .toList();
 
-            if (negatedChildren.length > 0) {
-                return Set.of(system.intersectDefs(negatedChildren));
+            if (!negatedChildren.isEmpty()) {
+                return Set.of(system.intersect(negatedChildren));
             }
         }
         return null;

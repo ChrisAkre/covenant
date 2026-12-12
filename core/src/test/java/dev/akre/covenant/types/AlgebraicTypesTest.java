@@ -79,9 +79,9 @@ public class AlgebraicTypesTest {
     public void testManualNullCoalesce() {
         TestTypeSystem system = new TestTypeSystemBuilder(JsonTypeSystem.INSTANCE).build();
 
-        OwnedTypeDef t1 = system.typeExpression("String | Null");
-        OwnedTypeDef t2 = system.typeExpression("String");
-        OwnedTypeDef nullType = (OwnedTypeDef) system.find("Null").orElseThrow();
+        Type t1 = system.expression("String | Null");
+        Type t2 = system.expression("String");
+        Type nullType = system.find("Null").orElseThrow();
 
         // (T1 & ~Null) | T2
         Type result = t1.intersect(nullType.negate()).union(t2);
