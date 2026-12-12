@@ -149,9 +149,9 @@ public interface Type {
 
     Type negate();
 
-    Type union(Type other);
+    Type union(Type other, Type... rest);
 
-    Type intersect(Type other);
+    Type intersect(Type other, Type... rest);
 
     EnumSet<TypeAttribute> attributes();
 

@@ -380,25 +380,25 @@ public class JoltCovenantChecker {
             try {
                 if (key.equals("*")) {
                     if (parentType.is(TypeAttribute.ARRAY) || parentType.isArray()) {
-                        refinedParentType = typeSystem.intersect(parentType, typeSystem.array(childType));
+                        refinedParentType = parentType.intersect(typeSystem.array(childType));
                     }
                 } else if (key.matches("\\d+")) {
                     if (parentType.is(TypeAttribute.ARRAY) || parentType.isArray()) {
                         Type constraint = typeSystem.template("Array").construct(List.of(
                                 new TypeParameter.Positional(childType, Integer.parseInt(key), true),
                                 new TypeParameter.Spread(typeSystem.top())));
-                        refinedParentType = typeSystem.intersect(parentType, constraint);
+                        refinedParentType = parentType.intersect(constraint);
                     } else {
                         Type constraint = typeSystem.object(
                                 new TypeParameter.Named(childType, key, false),
                                 new TypeParameter.Spread(typeSystem.top()));
-                        refinedParentType = typeSystem.intersect(parentType, constraint);
+                        refinedParentType = parentType.intersect(constraint);
                     }
                 } else {
                     Type constraint = typeSystem.object(
                             new TypeParameter.Named(childType, key, false),
                             new TypeParameter.Spread(typeSystem.top()));
-                    refinedParentType = typeSystem.intersect(parentType, constraint);
+                    refinedParentType = parentType.intersect(constraint);
                 }
             } catch (Exception e) { /* ignoring exception to fallback to parentType */ }
 
@@ -754,12 +754,12 @@ public class JoltCovenantChecker {
 
         if (type.isPrimitive()) {
             if (key.matches("-?\\d+(\\.\\d+)?")) {
-                return typeSystem.intersect(type, typeSystem.numericBound(BoundOp.EQ, new BigDecimal(key)));
+                return type.intersect(typeSystem.numericBound(BoundOp.EQ, new BigDecimal(key)));
             }
             if (key.equals("true") || key.equals("false")) {
-                return typeSystem.intersect(type, typeSystem.booleanBound(BoundOp.EQ, Boolean.parseBoolean(key)));
+                return type.intersect(typeSystem.booleanBound(BoundOp.EQ, Boolean.parseBoolean(key)));
             }
-            return typeSystem.intersect(type, typeSystem.stringBound(BoundOp.EQ, key));
+            return type.intersect(typeSystem.stringBound(BoundOp.EQ, key));
         }
 
         return type.termAt(key);

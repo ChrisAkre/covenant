@@ -112,17 +112,9 @@ public interface TypeSystem {
         return tuple(Arrays.asList(elements));
     }
 
-    Type union(Type... types);
+    Type unionAll(Collection<? extends Type> types);
 
-    default Type unionAll(Collection<? extends Type> types) {
-        return union(types.toArray(Type[]::new));
-    }
-
-    Type intersect(Type... types);
-
-    default Type intersectAll(Collection<? extends Type> types) {
-        return intersect(types.toArray(Type[]::new));
-    }
+    Type intersectAll(Collection<? extends Type> types);
 
     default Type evaluate(String functionName, Type... args) {
         return typeFunction(functionName).evaluate(args);

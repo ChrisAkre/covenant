@@ -157,13 +157,25 @@ public sealed class OwnedTypeDef implements Type
     }
 
     @Override
-    public Type union(Type other) {
-        return system.union(this, system.adopt(other));
+    public Type union(Type other, Type... rest) {
+        TypeDef[] defs = new TypeDef[2 + rest.length];
+        defs[0] = def;
+        defs[1] = system.unwrap(system.adopt(other));
+        for (int i = 0; i < rest.length; i++) {
+            defs[2 + i] = system.unwrap(system.adopt(rest[i]));
+        }
+        return system.wrap(system.unionDef(defs));
     }
 
     @Override
-    public Type intersect(Type other) {
-        return system.intersect(this, system.adopt(other));
+    public Type intersect(Type other, Type... rest) {
+        TypeDef[] defs = new TypeDef[2 + rest.length];
+        defs[0] = def;
+        defs[1] = system.unwrap(system.adopt(other));
+        for (int i = 0; i < rest.length; i++) {
+            defs[2 + i] = system.unwrap(system.adopt(rest[i]));
+        }
+        return system.wrap(system.intersectDef(defs));
     }
 
     @Override
