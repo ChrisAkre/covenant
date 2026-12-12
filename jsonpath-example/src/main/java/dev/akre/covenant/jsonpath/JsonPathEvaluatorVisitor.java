@@ -1,41 +1,26 @@
 package dev.akre.covenant.jsonpath;
 
+import dev.akre.covenant.api.BoundOp;
+import dev.akre.covenant.api.PropertyPresence;
 import dev.akre.covenant.api.Type;
 import dev.akre.covenant.api.TypeParameter;
-import dev.akre.covenant.types.AbstractTypeSystem;
-import dev.akre.covenant.types.AbstractTypeSystemBuilder;
-import dev.akre.covenant.types.BooleanConstraint;
-import dev.akre.covenant.types.GenericTypeDef;
-import dev.akre.covenant.types.IntersectionType;
-import dev.akre.covenant.types.LengthConstraint;
-import dev.akre.covenant.types.NominalDef;
-import dev.akre.covenant.types.NumberConstraint;
-import dev.akre.covenant.types.OwnedTypeDef;
-import dev.akre.covenant.types.StringConstraint;
-import dev.akre.covenant.types.TopType;
-import dev.akre.covenant.types.TypeDef;
-import dev.akre.covenant.types.TypeDefParam;
-import dev.akre.covenant.types.TypeSystemUtils;
-import dev.akre.covenant.types.UnionType;
-import dev.akre.covenant.types.ValueConstraint;
+import dev.akre.covenant.api.TypeSystem;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
-import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Set;
 
 /**
  * Evaluates a parsed RFC 9535 JSONPath AST against a Covenant input {@link Type} to infer the
- * element type of the resulting nodelist.
+ * element type of the resulting nodelist, using solely the {@link dev.akre.covenant.api} surface.
  */
 public class JsonPathEvaluatorVisitor extends JsonPathBaseVisitor<Type> {
 
-    private final AbstractTypeSystem typeSystem;
+    private final TypeSystem typeSystem;
     private final Type rootContext;
     private Type currentContext;
 
-    public JsonPathEvaluatorVisitor(AbstractTypeSystem typeSystem, Type rootContext) {
+    public JsonPathEvaluatorVisitor(TypeSystem typeSystem, Type rootContext) {
         this.typeSystem = typeSystem;
         this.rootContext = rootContext;
         this.currentContext = rootContext;
@@ -63,25 +48,25 @@ public class JsonPathEvaluatorVisitor extends JsonPathBaseVisitor<Type> {
         if (ctx.bracketed_selection() != null) {
             return visit(ctx.bracketed_selection());
         } else if (ctx.wildcard_selector() != null) {
-            return extractAllChildren(currentContext);
+            return currentContext.allChildren();
         } else if (ctx.member_name_shorthand() != null) {
-            return extractProperty(currentContext, ctx.member_name_shorthand().getText());
+            return currentContext.property(ctx.member_name_shorthand().getText());
         }
         return typeSystem.bottom();
     }
 
     @Override
     public Type visitDescendant_segment(JsonPathParser.Descendant_segmentContext ctx) {
-        Type selfAndDescendants = collectSelfAndDescendants(currentContext);
+        Type selfAndDescendants = currentContext.descendants();
         Type prev = this.currentContext;
         this.currentContext = selfAndDescendants;
         try {
             if (ctx.bracketed_selection() != null) {
                 return visit(ctx.bracketed_selection());
             } else if (ctx.wildcard_selector() != null) {
-                return extractAllChildren(selfAndDescendants);
+                return selfAndDescendants.allChildren();
             } else if (ctx.member_name_shorthand() != null) {
-                return extractProperty(selfAndDescendants, ctx.member_name_shorthand().getText());
+                return selfAndDescendants.property(ctx.member_name_shorthand().getText());
             }
             return typeSystem.bottom();
         } finally {
@@ -91,31 +76,31 @@ public class JsonPathEvaluatorVisitor extends JsonPathBaseVisitor<Type> {
 
     @Override
     public Type visitBracketed_selection(JsonPathParser.Bracketed_selectionContext ctx) {
-        Type union = typeSystem.bottom();
+        List<Type> selectedTypes = new ArrayList<>();
         for (JsonPathParser.SelectorContext selector : ctx.selector()) {
             Type selected = visit(selector);
             if (selected != null && !selected.isBottom()) {
-                union = union.isBottom() ? selected : union.union(selected);
+                selectedTypes.add(selected);
             }
         }
-        return union;
+        return typeSystem.unionAll(selectedTypes);
     }
 
     @Override
     public Type visitName_selector(JsonPathParser.Name_selectorContext ctx) {
         String propName = unescapeStringLiteral(ctx.STRING_LITERAL().getText());
-        return extractProperty(currentContext, propName);
+        return currentContext.property(propName);
     }
 
     @Override
     public Type visitWildcard_selector(JsonPathParser.Wildcard_selectorContext ctx) {
-        return extractAllChildren(currentContext);
+        return currentContext.allChildren();
     }
 
     @Override
     public Type visitIndex_selector(JsonPathParser.Index_selectorContext ctx) {
         long index = JsonPathStaticValidator.parseExactInt(ctx.INT().getText());
-        return extractArrayIndex(currentContext, index);
+        return currentContext.elementAt(index);
     }
 
     @Override
@@ -123,7 +108,7 @@ public class JsonPathEvaluatorVisitor extends JsonPathBaseVisitor<Type> {
         Long start = ctx.start != null ? JsonPathStaticValidator.parseExactInt(ctx.start.getText()) : null;
         Long end = ctx.end != null ? JsonPathStaticValidator.parseExactInt(ctx.end.getText()) : null;
         long step = ctx.step != null ? JsonPathStaticValidator.parseExactInt(ctx.step.getText()) : 1L;
-        return extractArraySlice(currentContext, start, end, step);
+        return currentContext.slice(start, end, step);
     }
 
     @Override
@@ -131,21 +116,21 @@ public class JsonPathEvaluatorVisitor extends JsonPathBaseVisitor<Type> {
         // RFC 9535: filter selector iterates over elements of arrays AND member values of objects.
         // Filtering each individual element/property type before unioning preserves per-element precision
         // (e.g. preventing unionObject from merging fields across distinct objects before narrowing).
-        List<Type> candidates = extractChildCandidates(currentContext);
+        List<Type> candidates = currentContext.childCandidates();
         if (candidates.isEmpty()) {
             return typeSystem.bottom();
         }
 
-        Type result = typeSystem.bottom();
+        List<Type> survivors = new ArrayList<>();
         for (Type candidate : candidates) {
-            for (TypeDef memberDef : TypeSystemUtils.unionStream(unwrap(candidate)).toList()) {
-                Type narrowed = narrowCandidateByLogicalExpr(typeSystem.wrap(memberDef), ctx.logical_expr());
+            for (Type member : candidate.unionBranches()) {
+                Type narrowed = narrowCandidateByLogicalExpr(member, ctx.logical_expr());
                 if (!narrowed.isBottom()) {
-                    result = result.isBottom() ? narrowed : result.union(narrowed);
+                    survivors.add(narrowed);
                 }
             }
         }
-        return result;
+        return typeSystem.unionAll(survivors);
     }
 
     // --- FILTER NARROWING ---
@@ -155,14 +140,14 @@ public class JsonPathEvaluatorVisitor extends JsonPathBaseVisitor<Type> {
     }
 
     private Type narrowByLogicalOr(Type candidate, JsonPathParser.Logical_or_exprContext ctx) {
-        Type result = typeSystem.bottom();
+        List<Type> branches = new ArrayList<>();
         for (JsonPathParser.Logical_and_exprContext branch : ctx.logical_and_expr()) {
             Type narrowed = narrowByLogicalAnd(candidate, branch);
             if (!narrowed.isBottom()) {
-                result = result.isBottom() ? narrowed : result.union(narrowed);
+                branches.add(narrowed);
             }
         }
-        return result;
+        return typeSystem.unionAll(branches);
     }
 
     private Type narrowByLogicalAnd(Type candidate, JsonPathParser.Logical_and_exprContext ctx) {
@@ -198,14 +183,14 @@ public class JsonPathEvaluatorVisitor extends JsonPathBaseVisitor<Type> {
         Type current = candidate;
         for (JsonPathParser.Logical_and_exprContext andBranch : ctx.logical_or_expr().logical_and_expr()) {
             // De Morgan over AND: !(X && Y) == !X || !Y
-            Type orResult = typeSystem.bottom();
+            List<Type> orBranches = new ArrayList<>();
             for (JsonPathParser.Basic_exprContext basic : andBranch.basic_expr()) {
                 Type negatedBasic = narrowByNegatedBasicExpr(current, basic);
                 if (!negatedBasic.isBottom()) {
-                    orResult = orResult.isBottom() ? negatedBasic : orResult.union(negatedBasic);
+                    orBranches.add(negatedBasic);
                 }
             }
-            current = orResult;
+            current = typeSystem.unionAll(orBranches);
             if (current.isBottom()) {
                 return typeSystem.bottom();
             }
@@ -343,7 +328,11 @@ public class JsonPathEvaluatorVisitor extends JsonPathBaseVisitor<Type> {
             JsonPathParser.Function_argumentContext arg = subject.function_expr().function_argument(0);
             if (arg.filter_query() != null && arg.filter_query().rel_query() != null
                     && JsonPathStaticValidator.isSingularQuery(arg.filter_query())) {
-                return narrowLengthComparison(candidate, extractStepsFromFilterQuery(arg.filter_query()), other.literal().number().getText(), op);
+                return narrowLengthComparison(
+                        candidate,
+                        extractStepsFromFilterQuery(arg.filter_query()),
+                        other.literal().number().getText(),
+                        op);
             }
         }
 
@@ -415,11 +404,10 @@ public class JsonPathEvaluatorVisitor extends JsonPathBaseVisitor<Type> {
      */
     private Type excludeLiteral(Type source, JsonPathParser.LiteralContext lit) {
         Type literalType = literalToType(lit);
-        Type result = typeSystem.bottom();
-        for (TypeDef memberDef : TypeSystemUtils.unionStream(unwrap(source)).toList()) {
-            Type member = typeSystem.wrap(memberDef);
+        List<Type> survivors = new ArrayList<>();
+        for (Type member : source.unionBranches()) {
             Type narrowed;
-            if (memberDef instanceof TopType) {
+            if (member.isTop()) {
                 narrowed = excludeLiteralFromTop(lit);
             } else if (literalType.isAssignableFrom(member)) {
                 narrowed = typeSystem.bottom();
@@ -428,21 +416,21 @@ public class JsonPathEvaluatorVisitor extends JsonPathBaseVisitor<Type> {
             } else if (lit.TRUE() != null || lit.FALSE() != null) {
                 if (typeSystem.type("Bool").isAssignableFrom(member)) {
                     boolean otherVal = lit.FALSE() != null;
-                    narrowed = member.intersect(typeSystem.wrap(new BooleanConstraint(ValueConstraint.Operator.EQ, otherVal)));
+                    narrowed = member.intersect(typeSystem.literal(typeSystem.type("Bool"), otherVal));
                 } else {
                     narrowed = member;
                 }
             } else if (lit.number() != null) {
                 if (typeSystem.type("Number").isAssignableFrom(member)) {
                     BigDecimal val = new BigDecimal(lit.number().getText());
-                    narrowed = member.intersect(typeSystem.wrap(new NumberConstraint(ValueConstraint.Operator.NEQ, val)));
+                    narrowed = member.intersect(typeSystem.numericBound(BoundOp.NEQ, val));
                 } else {
                     narrowed = member;
                 }
             } else if (lit.STRING_LITERAL() != null) {
                 if (typeSystem.type("String").isAssignableFrom(member)) {
                     String val = unescapeStringLiteral(lit.STRING_LITERAL().getText());
-                    narrowed = member.intersect(typeSystem.wrap(new StringConstraint(ValueConstraint.Operator.NEQ, val)));
+                    narrowed = member.intersect(typeSystem.stringBound(BoundOp.NEQ, val));
                 } else {
                     narrowed = member;
                 }
@@ -450,19 +438,19 @@ public class JsonPathEvaluatorVisitor extends JsonPathBaseVisitor<Type> {
                 narrowed = member;
             }
             if (!narrowed.isBottom()) {
-                result = result.isBottom() ? narrowed : result.union(narrowed);
+                survivors.add(narrowed);
             }
         }
-        return result;
+        return typeSystem.unionAll(survivors);
     }
 
     private Type excludeLiteralFromTop(JsonPathParser.LiteralContext lit) {
-        Type jsonUnion = typeSystem.type("Null")
-                .union(typeSystem.type("Bool"))
-                .union(typeSystem.type("Number"))
-                .union(typeSystem.type("String"))
-                .union(typeSystem.type("Array"))
-                .union(typeSystem.type("Object"));
+        Type jsonUnion = typeSystem.type("Null").union(
+                typeSystem.type("Bool"),
+                typeSystem.type("Number"),
+                typeSystem.type("String"),
+                typeSystem.type("Array"),
+                typeSystem.type("Object"));
         return excludeLiteral(jsonUnion, lit);
     }
 
@@ -476,26 +464,12 @@ public class JsonPathEvaluatorVisitor extends JsonPathBaseVisitor<Type> {
         boolean inclusive = op.equals("<=") || op.equals(">=");
         if (lit.number() != null) {
             BigDecimal val = new BigDecimal(lit.number().getText());
-            ValueConstraint.Operator numOp = switch (op) {
-                case "<" -> ValueConstraint.Operator.LT;
-                case "<=" -> ValueConstraint.Operator.LTE;
-                case ">" -> ValueConstraint.Operator.GT;
-                case ">=" -> ValueConstraint.Operator.GTE;
-                default -> throw new IllegalStateException("Unexpected op: " + op);
-            };
-            return typeSystem.type("Number").intersect(typeSystem.wrap(new NumberConstraint(numOp, val)));
+            return typeSystem.type("Number").intersect(typeSystem.numericBound(toBoundOp(op), val));
         }
 
         if (lit.STRING_LITERAL() != null) {
             String val = unescapeStringLiteral(lit.STRING_LITERAL().getText());
-            ValueConstraint.Operator strOp = switch (op) {
-                case "<" -> ValueConstraint.Operator.LT;
-                case "<=" -> ValueConstraint.Operator.LTE;
-                case ">" -> ValueConstraint.Operator.GT;
-                case ">=" -> ValueConstraint.Operator.GTE;
-                default -> throw new IllegalStateException("Unexpected op: " + op);
-            };
-            return typeSystem.type("String").intersect(typeSystem.wrap(new StringConstraint(strOp, val)));
+            return typeSystem.type("String").intersect(typeSystem.stringBound(toBoundOp(op), val));
         }
 
         // For true/false/null: strict < and > are always false; <= and >= hold iff equal!
@@ -509,20 +483,20 @@ public class JsonPathEvaluatorVisitor extends JsonPathBaseVisitor<Type> {
         if (lit.number() != null) {
             BigDecimal val = new BigDecimal(lit.number().getText());
             // Use Number (not Int/Float) because RFC 9535 treats 1 == 1.0 as true
-            return typeSystem.type("Number").intersect(typeSystem.wrap(new NumberConstraint(ValueConstraint.Operator.EQ, val)));
+            return typeSystem.literal(typeSystem.type("Number"), val);
         }
         if (lit.STRING_LITERAL() != null) {
             String val = unescapeStringLiteral(lit.STRING_LITERAL().getText());
-            return typeSystem.type("String").intersect(typeSystem.wrap(new StringConstraint(ValueConstraint.Operator.EQ, val)));
+            return typeSystem.literal(typeSystem.type("String"), val);
         }
         if (lit.TRUE() != null) {
-            return typeSystem.type("Bool").intersect(typeSystem.wrap(new BooleanConstraint(ValueConstraint.Operator.EQ, true)));
+            return typeSystem.literal(typeSystem.type("Bool"), true);
         }
         if (lit.FALSE() != null) {
-            return typeSystem.type("Bool").intersect(typeSystem.wrap(new BooleanConstraint(ValueConstraint.Operator.EQ, false)));
+            return typeSystem.literal(typeSystem.type("Bool"), false);
         }
         if (lit.NULL() != null) {
-            return typeSystem.type("Null");
+            return typeSystem.nil();
         }
         return typeSystem.top();
     }
@@ -535,19 +509,18 @@ public class JsonPathEvaluatorVisitor extends JsonPathBaseVisitor<Type> {
         if (targetType.isBottom()) {
             return typeSystem.bottom();
         }
-        // Only apply LengthConstraint when the target is known to be String or Array
-        // (length() also works on Objects in RFC 9535, where Covenant's LengthConstraint does not apply)
+        // Only apply length constraint when the target is known to be String or Array
+        // (length() also works on Objects in RFC 9535, where Covenant's length constraint does not apply)
         Type stringOrArray = typeSystem.type("String").union(typeSystem.type("Array"));
         if (!stringOrArray.isAssignableFrom(targetType)) {
             return candidate;
         }
 
         BigDecimal val = new BigDecimal(numberText);
-        LengthConstraint lc = toLengthConstraint(op, val);
-        if (lc == null) {
+        Type lcType = toLengthConstraintType(op, val);
+        if (lcType == null) {
             return candidate;
         }
-        Type lcType = typeSystem.wrap(lc);
         if (steps.isEmpty()) {
             return candidate.intersect(lcType);
         }
@@ -557,7 +530,7 @@ public class JsonPathEvaluatorVisitor extends JsonPathBaseVisitor<Type> {
         return targetType.intersect(lcType).isBottom() ? typeSystem.bottom() : candidate;
     }
 
-    private LengthConstraint toLengthConstraint(String op, BigDecimal val) {
+    private Type toLengthConstraintType(String op, BigDecimal val) {
         try {
             if (val.compareTo(BigDecimal.valueOf(Integer.MAX_VALUE)) > 0
                     || val.compareTo(BigDecimal.valueOf(Integer.MIN_VALUE)) < 0) {
@@ -565,22 +538,22 @@ public class JsonPathEvaluatorVisitor extends JsonPathBaseVisitor<Type> {
             }
             boolean isInt = val.remainder(BigDecimal.ONE).signum() == 0;
             return switch (op) {
-                case "==" -> isInt && val.intValue() >= 0 ? new LengthConstraint(val.intValue(), val.intValue()) : null;
+                case "==" -> isInt && val.intValue() >= 0 ? typeSystem.exactLength(val.intValue()) : null;
                 case ">=" -> {
                     int min = (int) Math.max(0, Math.ceil(val.doubleValue()));
-                    yield new LengthConstraint(min, null);
+                    yield typeSystem.minLength(min);
                 }
                 case ">" -> {
                     int min = (int) Math.max(0, Math.floor(val.doubleValue()) + 1);
-                    yield new LengthConstraint(min, null);
+                    yield typeSystem.minLength(min);
                 }
                 case "<=" -> {
                     int max = (int) Math.floor(val.doubleValue());
-                    yield max >= 0 ? new LengthConstraint(0, max) : null;
+                    yield max >= 0 ? typeSystem.maxLength(max) : null;
                 }
                 case "<" -> {
                     int max = (int) Math.ceil(val.doubleValue()) - 1;
-                    yield max >= 0 ? new LengthConstraint(0, max) : null;
+                    yield max >= 0 ? typeSystem.maxLength(max) : null;
                 }
                 default -> null;
             };
@@ -593,9 +566,9 @@ public class JsonPathEvaluatorVisitor extends JsonPathBaseVisitor<Type> {
         Type currentConstraint = leafConstraint;
         for (int i = steps.size() - 1; i >= 0; i--) {
             String propName = steps.get(i).name();
-            currentConstraint = typeSystem.template("Object").construct(List.of(
-                    new TypeParameter.Named(currentConstraint, propName, false),
-                    new TypeParameter.Spread(typeSystem.top())));
+            currentConstraint = typeSystem.object(
+                    TypeParameter.named(propName, currentConstraint),
+                    TypeParameter.spread(typeSystem.top()));
         }
         return candidate.intersect(currentConstraint);
     }
@@ -620,39 +593,38 @@ public class JsonPathEvaluatorVisitor extends JsonPathBaseVisitor<Type> {
     private boolean isRelativePathGuaranteedPresent(Type start, List<PathStep> steps) {
         Type current = start;
         for (PathStep step : steps) {
-            TypeDef raw = unwrap(current);
-            if (!(raw instanceof GenericTypeDef gen)) {
-                return false;
-            }
             if (step.isName()) {
-                if (gen.pattern() != AbstractTypeSystemBuilder.PatternConstructor.Pattern.OBJECT) {
+                var objOpt = current.asObject();
+                if (objOpt.isEmpty()) {
                     return false;
                 }
-                TypeDefParam param = gen.findNamed(step.name());
-                if (!(param instanceof TypeDefParam.Named named) || named.optional()) {
+                Type.ObjectView obj = objOpt.get();
+                if (obj.propertyPresence(step.name()) != PropertyPresence.REQUIRED) {
                     return false;
                 }
                 // In Covenant's structural object subtyping, a field whose type accepts Null
                 // may be absent from a matching object (e.g. Object<d: String> <: Object<a: Null | String, d: String>).
-                Type fieldType = typeSystem.wrap(named.type());
+                Type fieldType = obj.property(step.name());
                 if (fieldType.isAssignableFrom(typeSystem.type("Null"))) {
                     return false;
                 }
                 current = fieldType;
             } else {
-                if (gen.pattern() == AbstractTypeSystemBuilder.PatternConstructor.Pattern.OBJECT) {
+                var arrOpt = current.asArray();
+                if (arrOpt.isEmpty()) {
                     return false;
                 }
-                ArrayShape shape = analyzeArray(gen);
+                Type.ArrayView arr = arrOpt.get();
+                List<Type> prefix = arr.prefixElements();
                 long idx = step.index();
-                if (shape.isFixed()) {
-                    long eff = idx >= 0 ? idx : shape.prefix().size() + idx;
-                    if (eff < 0 || eff >= shape.prefix().size()) {
+                if (arr.isFixedLength()) {
+                    long eff = idx >= 0 ? idx : prefix.size() + idx;
+                    if (eff < 0 || eff >= prefix.size()) {
                         return false;
                     }
-                    current = typeSystem.wrap(shape.prefix().get((int) eff));
-                } else if (idx >= 0 && idx < shape.prefix().size()) {
-                    Type elemType = typeSystem.wrap(shape.prefix().get((int) idx));
+                    current = prefix.get((int) eff);
+                } else if (idx >= 0 && idx < prefix.size()) {
+                    Type elemType = prefix.get((int) idx);
                     if (elemType.isAssignableFrom(typeSystem.type("Null"))) {
                         return false;
                     }
@@ -724,7 +696,7 @@ public class JsonPathEvaluatorVisitor extends JsonPathBaseVisitor<Type> {
     private Type evaluatePathSteps(Type start, List<PathStep> steps) {
         Type current = start;
         for (PathStep step : steps) {
-            current = step.isName() ? extractProperty(current, step.name()) : extractArrayIndex(current, step.index());
+            current = step.isName() ? current.property(step.name()) : current.elementAt(step.index());
             if (current.isBottom()) {
                 return typeSystem.bottom();
             }
@@ -732,376 +704,16 @@ public class JsonPathEvaluatorVisitor extends JsonPathBaseVisitor<Type> {
         return current;
     }
 
-    // --- TYPE EXTRACTION HELPERS ---
-
-    private Type extractProperty(Type target, String propertyName) {
-        TypeDef raw = unwrap(target);
-        if (raw instanceof TopType) {
-            return typeSystem.top();
-        }
-        if (raw instanceof UnionType union) {
-            Type result = typeSystem.bottom();
-            for (TypeDef member : union.members()) {
-                Type extracted = extractProperty(typeSystem.wrap(member), propertyName);
-                if (!extracted.isBottom()) {
-                    result = result.isBottom() ? extracted : result.union(extracted);
-                }
-            }
-            return result;
-        }
-        if (raw instanceof IntersectionType intersection) {
-            Type result = typeSystem.top();
-            boolean anyMatched = false;
-            for (TypeDef member : intersection.members()) {
-                if (member instanceof GenericTypeDef || member instanceof NominalDef) {
-                    Type extracted = extractProperty(typeSystem.wrap(member), propertyName);
-                    result = anyMatched ? result.intersect(extracted) : extracted;
-                    anyMatched = true;
-                }
-            }
-            return anyMatched ? result : typeSystem.bottom();
-        }
-        if (raw instanceof GenericTypeDef gen) {
-            if (gen.pattern() != AbstractTypeSystemBuilder.PatternConstructor.Pattern.OBJECT) {
-                // Name selectors do not select array elements in RFC 9535
-                return typeSystem.bottom();
-            }
-            TypeDefParam named = gen.findNamed(propertyName);
-            if (named != null) {
-                return typeSystem.wrap(named.type());
-            }
-            List<Type> constrainedMatches = new ArrayList<>();
-            for (TypeDefParam tp : gen.parameters()) {
-                if (tp instanceof TypeDefParam.Constrained c && TypeSystemUtils.matches(c, propertyName)) {
-                    constrainedMatches.add(typeSystem.wrap(c.type()));
-                }
-            }
-            if (!constrainedMatches.isEmpty()) {
-                return typeSystem.intersect(constrainedMatches.toArray(Type[]::new));
-            }
-            TypeDef spread = gen.spreadParam();
-            if (!typeSystem.wrap(spread).isBottom()) {
-                return typeSystem.wrap(spread);
-            }
-            return typeSystem.bottom();
-        }
-        if (raw instanceof NominalDef nom) {
-            if (nom.attributes().contains(dev.akre.covenant.api.TypeAttribute.OBJECT)) {
-                return typeSystem.top();
-            }
-            return typeSystem.bottom();
-        }
-        return typeSystem.bottom();
-    }
-
-    private Type extractArrayIndex(Type target, long index) {
-        TypeDef raw = unwrap(target);
-        if (raw instanceof TopType) {
-            return typeSystem.top();
-        }
-        if (raw instanceof UnionType union) {
-            Type result = typeSystem.bottom();
-            for (TypeDef member : union.members()) {
-                Type extracted = extractArrayIndex(typeSystem.wrap(member), index);
-                if (!extracted.isBottom()) {
-                    result = result.isBottom() ? extracted : result.union(extracted);
-                }
-            }
-            return result;
-        }
-        if (raw instanceof IntersectionType intersection) {
-            Type result = typeSystem.top();
-            boolean anyMatched = false;
-            for (TypeDef member : intersection.members()) {
-                if (member instanceof GenericTypeDef || member instanceof NominalDef) {
-                    Type extracted = extractArrayIndex(typeSystem.wrap(member), index);
-                    result = anyMatched ? result.intersect(extracted) : extracted;
-                    anyMatched = true;
-                }
-            }
-            return anyMatched ? result : typeSystem.bottom();
-        }
-        if (raw instanceof GenericTypeDef gen) {
-            if (gen.pattern() == AbstractTypeSystemBuilder.PatternConstructor.Pattern.OBJECT) {
-                return typeSystem.bottom();
-            }
-            ArrayShape shape = analyzeArray(gen);
-            if (shape.isFixed()) {
-                int len = shape.prefix().size();
-                long eff = index >= 0 ? index : len + index;
-                if (eff < 0 || eff >= len) {
-                    return typeSystem.bottom();
-                }
-                return typeSystem.wrap(shape.prefix().get((int) eff));
-            }
-            if (index >= 0 && index < shape.prefix().size()) {
-                return typeSystem.wrap(shape.prefix().get((int) index));
-            }
-            if (index >= shape.prefix().size()) {
-                return typeSystem.wrap(shape.rest());
-            }
-            // Negative index on open/variadic array can hit any prefix element or the variadic tail
-            return shape.unionAll(typeSystem);
-        }
-        if (raw instanceof NominalDef nom) {
-            if (nom.attributes().contains(dev.akre.covenant.api.TypeAttribute.ARRAY)) {
-                return typeSystem.top();
-            }
-            return typeSystem.bottom();
-        }
-        return typeSystem.bottom();
-    }
-
-    private Type extractArraySlice(Type target, Long startOpt, Long endOpt, long step) {
-        if (step == 0L) {
-            return typeSystem.bottom();
-        }
-        TypeDef raw = unwrap(target);
-        if (raw instanceof TopType) {
-            return typeSystem.top();
-        }
-        if (raw instanceof UnionType union) {
-            Type result = typeSystem.bottom();
-            for (TypeDef member : union.members()) {
-                Type extracted = extractArraySlice(typeSystem.wrap(member), startOpt, endOpt, step);
-                if (!extracted.isBottom()) {
-                    result = result.isBottom() ? extracted : result.union(extracted);
-                }
-            }
-            return result;
-        }
-        if (raw instanceof IntersectionType intersection) {
-            Type result = typeSystem.top();
-            boolean anyMatched = false;
-            for (TypeDef member : intersection.members()) {
-                if (member instanceof GenericTypeDef || member instanceof NominalDef) {
-                    Type extracted = extractArraySlice(typeSystem.wrap(member), startOpt, endOpt, step);
-                    result = anyMatched ? result.intersect(extracted) : extracted;
-                    anyMatched = true;
-                }
-            }
-            return anyMatched ? result : typeSystem.bottom();
-        }
-        if (raw instanceof GenericTypeDef gen) {
-            if (gen.pattern() == AbstractTypeSystemBuilder.PatternConstructor.Pattern.OBJECT) {
-                return typeSystem.bottom();
-            }
-            ArrayShape shape = analyzeArray(gen);
-            if (shape.isFixed()) {
-                int len = shape.prefix().size();
-                if (len == 0) {
-                    return typeSystem.bottom();
-                }
-                long defaultStart = step >= 0 ? 0L : (long) len - 1L;
-                long defaultEnd = step >= 0 ? (long) len : -(long) len - 1L;
-                long start = startOpt != null ? startOpt : defaultStart;
-                long end = endOpt != null ? endOpt : defaultEnd;
-
-                long nStart = start >= 0 ? start : len + start;
-                long nEnd = end >= 0 ? end : len + end;
-
-                long lower;
-                long upper;
-                if (step > 0) {
-                    lower = Math.min(Math.max(nStart, 0L), len);
-                    upper = Math.min(Math.max(nEnd, 0L), len);
-                } else {
-                    upper = Math.min(Math.max(nStart, -1L), len - 1L);
-                    lower = Math.min(Math.max(nEnd, -1L), len - 1L);
-                }
-
-                Type result = typeSystem.bottom();
-                if (step > 0) {
-                    for (long i = lower; i < upper; i += step) {
-                        Type elem = typeSystem.wrap(shape.prefix().get((int) i));
-                        result = result.isBottom() ? elem : result.union(elem);
-                    }
-                } else {
-                    for (long i = upper; i > lower; i += step) {
-                        Type elem = typeSystem.wrap(shape.prefix().get((int) i));
-                        result = result.isBottom() ? elem : result.union(elem);
-                    }
-                }
-                return result;
-            }
-            // Variadic/open array: return union of all possible elements
-            return shape.unionAll(typeSystem);
-        }
-        if (raw instanceof NominalDef nom) {
-            if (nom.attributes().contains(dev.akre.covenant.api.TypeAttribute.ARRAY)) {
-                return typeSystem.top();
-            }
-            return typeSystem.bottom();
-        }
-        return typeSystem.bottom();
-    }
-
-    private List<Type> extractChildCandidates(Type target) {
-        List<Type> out = new ArrayList<>();
-        collectChildCandidates(unwrap(target), out);
-        return out;
-    }
-
-    private void collectChildCandidates(TypeDef raw, List<Type> out) {
-        if (raw instanceof TopType) {
-            out.add(typeSystem.top());
-        } else if (raw instanceof UnionType union) {
-            for (TypeDef member : union.members()) {
-                collectChildCandidates(member, out);
-            }
-        } else if (raw instanceof GenericTypeDef gen) {
-            for (TypeDefParam param : gen.parameters()) {
-                Type t = typeSystem.wrap(param.type());
-                if (!t.isBottom()) {
-                    out.add(t);
-                }
-            }
-        } else {
-            Type children = extractAllChildren(typeSystem.wrap(raw));
-            if (!children.isBottom()) {
-                out.add(children);
-            }
-        }
-    }
-
-    private Type extractAllChildren(Type target) {
-        TypeDef raw = unwrap(target);
-        if (raw instanceof TopType) {
-            return typeSystem.top();
-        }
-        if (raw instanceof UnionType union) {
-            Type result = typeSystem.bottom();
-            for (TypeDef member : union.members()) {
-                Type extracted = extractAllChildren(typeSystem.wrap(member));
-                if (!extracted.isBottom()) {
-                    result = result.isBottom() ? extracted : result.union(extracted);
-                }
-            }
-            return result;
-        }
-        if (raw instanceof IntersectionType intersection) {
-            Type result = typeSystem.top();
-            boolean anyMatched = false;
-            for (TypeDef member : intersection.members()) {
-                if (member instanceof GenericTypeDef || member instanceof NominalDef) {
-                    Type extracted = extractAllChildren(typeSystem.wrap(member));
-                    result = anyMatched ? result.intersect(extracted) : extracted;
-                    anyMatched = true;
-                }
-            }
-            return anyMatched ? result : typeSystem.bottom();
-        }
-        if (raw instanceof GenericTypeDef gen) {
-            if (gen.pattern() == AbstractTypeSystemBuilder.PatternConstructor.Pattern.OBJECT) {
-                Type result = typeSystem.bottom();
-                for (TypeDefParam param : gen.parameters()) {
-                    Type t = typeSystem.wrap(param.type());
-                    if (!t.isBottom()) {
-                        result = result.isBottom() ? t : result.union(t);
-                    }
-                }
-                return result;
-            } else {
-                return analyzeArray(gen).unionAll(typeSystem);
-            }
-        }
-        if (raw instanceof NominalDef nom) {
-            if (nom.attributes().contains(dev.akre.covenant.api.TypeAttribute.OBJECT)
-                    || nom.attributes().contains(dev.akre.covenant.api.TypeAttribute.ARRAY)) {
-                return typeSystem.top();
-            }
-            return typeSystem.bottom();
-        }
-        return typeSystem.bottom();
-    }
-
-    private Type collectSelfAndDescendants(Type target) {
-        Set<TypeDef> collected = new LinkedHashSet<>();
-        collectDescendantsInto(unwrap(target), collected);
-        if (collected.isEmpty()) {
-            return typeSystem.bottom();
-        }
-        Type result = typeSystem.bottom();
-        for (TypeDef def : collected) {
-            Type t = typeSystem.wrap(def);
-            if (!t.isBottom()) {
-                result = result.isBottom() ? t : result.union(t);
-            }
-        }
-        return result;
-    }
-
-    private void collectDescendantsInto(TypeDef def, Set<TypeDef> visited) {
-        if (def == null || typeSystem.wrap(def).isBottom() || !visited.add(def)) {
-            return;
-        }
-        if (def instanceof TopType) {
-            return;
-        }
-        if (def instanceof UnionType union) {
-            for (TypeDef member : union.members()) {
-                collectDescendantsInto(member, visited);
-            }
-        } else if (def instanceof IntersectionType intersection) {
-            for (TypeDef member : intersection.members()) {
-                if (member instanceof GenericTypeDef || member instanceof NominalDef) {
-                    collectDescendantsInto(member, visited);
-                }
-            }
-        } else if (def instanceof GenericTypeDef gen) {
-            for (TypeDefParam param : gen.parameters()) {
-                collectDescendantsInto(param.type(), visited);
-            }
-        } else if (def instanceof NominalDef nom) {
-            if (nom.attributes().contains(dev.akre.covenant.api.TypeAttribute.OBJECT)
-                    || nom.attributes().contains(dev.akre.covenant.api.TypeAttribute.ARRAY)) {
-                visited.add(typeSystem.topDef());
-            }
-        }
-    }
-
-    private record ArrayShape(List<TypeDef> prefix, TypeDef rest) {
-        boolean isFixed() {
-            return rest == null;
-        }
-
-        Type unionAll(AbstractTypeSystem system) {
-            Type result = system.bottom();
-            for (TypeDef t : prefix) {
-                Type wrapped = system.wrap(t);
-                if (!wrapped.isBottom()) {
-                    result = result.isBottom() ? wrapped : result.union(wrapped);
-                }
-            }
-            if (rest != null) {
-                Type wrapped = system.wrap(rest);
-                if (!wrapped.isBottom()) {
-                    result = result.isBottom() ? wrapped : result.union(wrapped);
-                }
-            }
-            return result;
-        }
-    }
-
-    private ArrayShape analyzeArray(GenericTypeDef gen) {
-        List<TypeDef> prefix = new ArrayList<>();
-        TypeDef rest = null;
-        for (TypeDefParam tp : gen.parameters()) {
-            if (tp instanceof TypeDefParam.Positional pos) {
-                if (pos.variadic()) {
-                    rest = rest == null ? pos.type() : typeSystem.unionDef(rest, pos.type());
-                } else {
-                    prefix.add(pos.type());
-                }
-            } else if (tp instanceof TypeDefParam.Spread spread) {
-                rest = rest == null ? spread.type() : typeSystem.unionDef(rest, spread.type());
-            }
-        }
-        return new ArrayShape(prefix, rest);
-    }
-
-    private TypeDef unwrap(Type t) {
-        return ((OwnedTypeDef) t).def();
+    private static BoundOp toBoundOp(String op) {
+        return switch (op) {
+            case "<" -> BoundOp.LT;
+            case "<=" -> BoundOp.LTE;
+            case ">" -> BoundOp.GT;
+            case ">=" -> BoundOp.GTE;
+            case "==" -> BoundOp.EQ;
+            case "!=" -> BoundOp.NEQ;
+            default -> throw new IllegalStateException("Unexpected op: " + op);
+        };
     }
 
     private static String flipComparisonOp(String op) {

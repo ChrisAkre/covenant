@@ -25,7 +25,7 @@ constructed expressions.
 <dependency>
     <groupId>dev.akre.covenant</groupId>
     <artifactId>typesystem-core</artifactId>
-    <version>0.1.17</version>
+    <version>0.1.18-SNAPSHOT</version>
 </dependency>
 ```
 

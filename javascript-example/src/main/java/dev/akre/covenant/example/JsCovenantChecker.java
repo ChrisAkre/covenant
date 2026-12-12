@@ -1,17 +1,16 @@
 package dev.akre.covenant.example;
 
-import tools.jackson.databind.JsonNode;
+import dev.akre.covenant.api.JsonSchemaParser;
 import dev.akre.covenant.api.Type;
-import dev.akre.covenant.types.AbstractTypeSystem;
-import dev.akre.covenant.types.JsonSchemaParser;
+import dev.akre.covenant.api.TypeSystem;
 import org.antlr.v4.runtime.CharStreams;
 import org.antlr.v4.runtime.CommonTokenStream;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
-
 
 public class JsCovenantChecker {
 
-    public static final AbstractTypeSystem TYPE_SYSTEM = JavaSubscriptTypeSystem.INSTANCE;
+    public static final TypeSystem TYPE_SYSTEM = JavaSubscriptTypeSystem.INSTANCE;
 
     public boolean verify(String sourceJs, String inputSchema, String outputSchema) {
         ObjectMapper mapper = new ObjectMapper();
@@ -32,8 +31,6 @@ public class JsCovenantChecker {
     }
 
     public boolean verify(String sourceJs, Type inputType, Type expectedOutputType) {
-        // 1. Setup system and parsers
-
         // 3. Setup AST Parsing
         JSLexer lexer = new JSLexer(CharStreams.fromString(sourceJs));
         JSParser parser = new JSParser(new CommonTokenStream(lexer));
@@ -58,6 +55,4 @@ public class JsCovenantChecker {
         // 6. Final Verification
         return TYPE_SYSTEM.isAssignableTo(finalType, expectedOutputType);
     }
-
-
 }

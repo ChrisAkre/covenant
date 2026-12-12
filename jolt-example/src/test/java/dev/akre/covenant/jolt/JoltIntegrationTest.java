@@ -1,8 +1,8 @@
 package dev.akre.covenant.jolt;
 
+import dev.akre.covenant.api.JsonSchemaParser;
+import dev.akre.covenant.api.JsonTypeSystem;
 import dev.akre.covenant.api.Type;
-import dev.akre.covenant.types.JsonSchemaParser;
-import dev.akre.covenant.types.JsonTypeSystem;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;

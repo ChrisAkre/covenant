@@ -100,11 +100,10 @@ public class JavaTypeParser {
         List<Type> members = new ArrayList<>();
         for (Object constant : constants) {
             String name = ((Enum<?>) constant).name();
-            members.add(system.intersect(
-                    system.type("String"),
-                    system.expression("eq '" + name.replace("'", "''") + "'")));
+            members.add(system.type("String")
+                    .intersect(system.expression("eq '" + name.replace("'", "''") + "'")));
         }
-        return system.union(members.toArray(Type[]::new));
+        return system.unionAll(members);
     }
 
     private Type parseArray(JavaType type) {

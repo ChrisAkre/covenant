@@ -140,9 +140,9 @@ public class ObjectsTypeTest {
 
     @Test
     public void testObjectConcatenation() {
-        Type.GenericType aObject = SYSTEM.expression("Object<a: Int>");
-        Type.GenericType bObject = SYSTEM.expression("Object<b: String>");
-        Type.GenericType anyObject = SYSTEM.expression("Object<...>");
+        Type aObject = SYSTEM.expression("Object<a: Int>");
+        Type bObject = SYSTEM.expression("Object<b: String>");
+        Type anyObject = SYSTEM.expression("Object<...>");
 
         SYSTEM.assertThat(aObject).concat(bObject).isEquivalentTo("Object<a: Int, b: String>");
 
