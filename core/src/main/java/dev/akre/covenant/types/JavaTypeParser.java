@@ -19,11 +19,11 @@ import java.util.List;
  * Parser that translates a Java type (via Jackson 3 JavaType/reflection) into a Covenant TypeDef.
  */
 public class JavaTypeParser {
-    private final AbstractTypeSystem system;
+    private final TypeEngine system;
     private final ObjectMapper mapper;
     private final BasicClassIntrospector introspector;
 
-    public JavaTypeParser(AbstractTypeSystem system) {
+    public JavaTypeParser(TypeEngine system) {
         JavaTypeSystem.checkContract(system);
         this.system = system;
         this.mapper = JsonMapper.builder().build();
@@ -100,11 +100,10 @@ public class JavaTypeParser {
         List<Type> members = new ArrayList<>();
         for (Object constant : constants) {
             String name = ((Enum<?>) constant).name();
-            members.add(system.intersect(
-                    system.type("String"),
-                    system.expression("eq '" + name.replace("'", "''") + "'")));
+            members.add(system.type("String")
+                    .intersect(system.expression("eq '" + name.replace("'", "''") + "'")));
         }
-        return system.union(members.toArray(Type[]::new));
+        return system.unionAll(members);
     }
 
     private Type parseArray(JavaType type) {

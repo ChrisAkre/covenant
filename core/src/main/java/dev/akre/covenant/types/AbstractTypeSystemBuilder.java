@@ -1,6 +1,8 @@
 package dev.akre.covenant.types;
 
+import dev.akre.covenant.api.TypeSystem;
 import dev.akre.covenant.api.TypeSystemBuilder;
+import dev.akre.covenant.api.TypeValidationException;
 import dev.akre.covenant.types.AbstractTypeSystemBuilder.PatternConstructor.Pattern;
 import dev.akre.covenant.types.parser.Parser;
 
@@ -10,13 +12,13 @@ import java.util.function.BiFunction;
 import static dev.akre.covenant.types.TypeSystemUtils.updateNominalDef;
 
 /**
- * Base class for AbstractTypeSystem builders, supporting a flat, fluent DSL.
+ * Base class for TypeEngine builders, supporting a flat, fluent DSL.
  * @param <B> The type of the builder subclass.
- * @param <S> The type of the AbstractTypeSystem being built.
+ * @param <S> The type of the TypeEngine being built.
  */
 @SuppressWarnings("unused")
-public abstract class AbstractTypeSystemBuilder<B extends AbstractTypeSystemBuilder<B, S>, S extends AbstractTypeSystem>
-        implements AbstractTypeSystem, TypeSystemBuilder {
+public abstract class AbstractTypeSystemBuilder<B extends AbstractTypeSystemBuilder<B, S>, S extends TypeEngine>
+        implements TypeEngine, TypeSystemBuilder {
 
     protected TypeDef lastType;
     protected final BiFunction<Map<String, TypeDef>, TypeParser, S> builder;
@@ -29,25 +31,26 @@ public abstract class AbstractTypeSystemBuilder<B extends AbstractTypeSystemBuil
         this.builder = builder;
     }
 
-
-//    protected AbstractTypeSystemBuilder(Function<Map<String, TypeDef>, S> builder) {
-//        this(Map.of(), builder);
-//    }
-//
-//    protected AbstractTypeSystemBuilder(AbstractTypeSystem base, Function<Map<String, TypeDef>, S> builder) {
-//        this(base.typesDef(), builder);
-//    }
+    @Override
+    public B extend(TypeSystem base) {
+        if (base instanceof TypeEngine ats) {
+            this.types.putAll(ats.typeDefs());
+            for (Parser<TypeExpr> p : ats.parser().constraintParsers()) {
+                if (!this.customConstraints.contains(p)) {
+                    this.customConstraints.add(p);
+                }
+            }
+            this.lastType = null;
+            return self();
+        }
+        throw new TypeValidationException("Unsupported TypeSystem implementation: " + base);
+    }
 
     protected abstract B self();
 
     @Override
-    public Map<String, TypeDef> typesDef() {
+    public Map<String, TypeDef> typeDefs() {
         return types;
-    }
-
-    @Override
-    public List<Parser<TypeExpr>> customConstraints() {
-        return Collections.unmodifiableList(customConstraints);
     }
 
     @Override
@@ -87,7 +90,7 @@ public abstract class AbstractTypeSystemBuilder<B extends AbstractTypeSystemBuil
 
     private void validateName(String name) {
         if (!com.google.re2j.Pattern.matches("[a-zA-Z][a-zA-Z0-9_-]*", name)) {
-            throw new IllegalArgumentException("Invalid atom name: " + name + ". Names must be identifiers.");
+            throw new TypeValidationException("Invalid atom name: " + name + ". Names must be identifiers.");
         }
     }
 
@@ -153,6 +156,7 @@ public abstract class AbstractTypeSystemBuilder<B extends AbstractTypeSystemBuil
         return self();
     }
 
+    @Override
     public B asAbstract() {
         NominalDef updated = updateNominalDef(
                 this,
@@ -164,35 +168,36 @@ public abstract class AbstractTypeSystemBuilder<B extends AbstractTypeSystemBuil
         return self();
     }
 
+    @Override
     public B asBoolean() {
         NominalDef updated = updateNominalDef(
                 this,
                 requireLastType("asBoolean()", NominalDef.class),
                 null,
-                dev.akre.covenant.api.TypeAttribute.BOOLEAN_SEMANTICS);
+                dev.akre.covenant.api.TypeAttribute.BOOLEAN_SEMANTICS,
+                List.of(
+                        new BooleanConstraint(ValueConstraint.Operator.EQ, true),
+                        new BooleanConstraint(ValueConstraint.Operator.EQ, false)));
         types.put(updated.name(), updated);
         lastType = updated;
         return self();
     }
 
-    public B asNumeric() {
-        return supportsNumericBounds();
-    }
-
-    public B asString() {
-        return supportsTextualBounds();
+    @Override
+    public B asInteger() {
+        NominalDef updated = updateNominalDef(
+                this,
+                requireLastType("asInteger()", NominalDef.class),
+                null,
+                dev.akre.covenant.api.TypeAttribute.INTEGER_SEMANTICS);
+        types.put(updated.name(), updated);
+        lastType = updated;
+        return self();
     }
 
     // --- HIERARCHY ---
 
     @Override
-    public B satisfies(String parent) {
-        requireLastType("satisfies()", NominalDef.class);
-        lastType = updateNominalDef(this, (NominalDef) lastType, Set.of(parent), null);
-        types.put(((NominalDef) lastType).name(), lastType);
-        return self();
-    }
-
     public B satisfies(String... parent) {
         requireLastType("satisfies()", NominalDef.class);
         for (String p : parent) {
@@ -203,17 +208,6 @@ public abstract class AbstractTypeSystemBuilder<B extends AbstractTypeSystemBuil
     }
 
     @Override
-    public B satisfiedBy(String childName) {
-        NominalDef last = requireLastType("satisfies()", NominalDef.class);
-        TypeDef childDef = types.get(childName);
-        if (childDef instanceof NominalDef child) {
-            types.put(childName, updateNominalDef(this, child, Set.of(last.name()), null));
-        } else {
-            throw new IllegalStateException("Type " + childName + " not defined or is not a valid Atom or Template");
-        }
-        return self();
-    }
-
     public B satisfiedBy(String... childName) {
         NominalDef last = requireLastType("satisfies()", NominalDef.class);
         for (String c : childName) {
@@ -224,6 +218,29 @@ public abstract class AbstractTypeSystemBuilder<B extends AbstractTypeSystemBuil
                 throw new IllegalStateException("Type " + c + " not defined or is not a valid Atom or Template");
             }
         }
+        return self();
+    }
+
+    @Override
+    public B closedDomain(String... expressions) {
+        AtomType last = requireLastType("closedDomain()", AtomType.class);
+        if (expressions == null || expressions.length == 0) {
+            throw new TypeValidationException("Must provide at least one domain member for atom: " + last.name());
+        }
+        List<TypeDef> members = Arrays.stream(expressions)
+                .map(expr -> {
+                    TypeDef parsed = parser().parseDef(this, expr);
+                    if (parsed == null) {
+                        throw new TypeValidationException(
+                                "Failed to parse domain expression for '" + last.name() + "': " + expr);
+                    }
+                    return parsed;
+                })
+                .flatMap(TypeSystemUtils::unionStream)
+                .toList();
+        NominalDef updated = updateNominalDef(this, last, null, null, members);
+        types.put(updated.name(), updated);
+        lastType = updated;
         return self();
     }
 
@@ -273,6 +290,7 @@ public abstract class AbstractTypeSystemBuilder<B extends AbstractTypeSystemBuil
 
     // --- ALIASES & FUNCTIONS ---
 
+    @Override
     @SuppressWarnings("unchecked")
     public B registerConstraint(Object parser) {
         if (parser instanceof @SuppressWarnings("rawtypes")Parser p) {
@@ -281,10 +299,11 @@ public abstract class AbstractTypeSystemBuilder<B extends AbstractTypeSystemBuil
         return self();
     }
 
+    @Override
     public B typeAlias(String name, String expression) {
         TypeDef type = parser().parseDef(this, expression);
         if (type == null) {
-            throw new IllegalArgumentException(
+            throw new TypeValidationException(
                     "Failed to parse type expression for alias '" + name + "': " + expression);
         }
         types.put(name, type);
@@ -292,6 +311,7 @@ public abstract class AbstractTypeSystemBuilder<B extends AbstractTypeSystemBuil
         return self();
     }
 
+    @Override
     public B functionAlias(String name, String... signatures) {
         if (types.containsKey(name)) {
             throw new IllegalStateException("Alias '" + name + "' is already defined.");
@@ -301,14 +321,14 @@ public abstract class AbstractTypeSystemBuilder<B extends AbstractTypeSystemBuil
                 .map(sig -> {
                     TypeDef type = parser().parseDef(this, sig);
                     if (type == null) {
-                        throw new IllegalArgumentException(
+                        throw new TypeValidationException(
                                 "Failed to parse function signature for '" + name + "': " + sig);
                     }
                     return type;
                 })
-                .reduce(this::intersectDef)
+                .reduce(this::intersect)
                 .orElseThrow(() ->
-                        new IllegalArgumentException("Must provide at least one signature for function: " + name));
+                        new TypeValidationException("Must provide at least one signature for function: " + name));
 
         types.put(name, overloadIntersection);
         this.lastType = null;
@@ -355,9 +375,9 @@ public abstract class AbstractTypeSystemBuilder<B extends AbstractTypeSystemBuil
 
         @Override
         public TypeDef construct(
-                AbstractTypeSystem system, TemplateType origin, List<TypeDefParam> parameters) {
+                TypeEngine system, TemplateType origin, List<TypeDefParam> parameters) {
             if (parameters.size() < min || parameters.size() > max) {
-                throw new IllegalArgumentException(String.format(
+                throw new TypeValidationException(String.format(
                         "Invalid number of parameters for %s. Expected [%d, %d], found %d",
                         origin.name(), min, max, parameters.size()));
             }
@@ -385,12 +405,12 @@ public abstract class AbstractTypeSystemBuilder<B extends AbstractTypeSystemBuil
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
-        if (!(o instanceof AbstractTypeSystem that)) return false;
-        return Objects.equals(this.typesDef(), that.typesDef());
+        if (!(o instanceof TypeEngine that)) return false;
+        return Objects.equals(this.typeDefs(), that.typeDefs());
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(this.typesDef());
+        return Objects.hash(this.typeDefs());
     }
 }

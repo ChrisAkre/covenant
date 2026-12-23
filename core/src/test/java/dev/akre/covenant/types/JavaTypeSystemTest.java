@@ -14,7 +14,7 @@ public class JavaTypeSystemTest {
 
     @Test
     public void testContractInvalid() {
-        AbstractTypeSystem badSystem = new TypeSystemBuilderImpl()
+        TypeEngine badSystem = new TypeSystemBuilderImpl()
                 .atom("top").asTop()
                 .atom("bottom").asBottom()
                 .build();

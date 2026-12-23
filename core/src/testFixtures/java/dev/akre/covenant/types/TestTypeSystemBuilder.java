@@ -15,15 +15,15 @@ public class TestTypeSystemBuilder extends AbstractTypeSystemBuilder<TestTypeSys
     }
 
     public static TestTypeSystemBuilder of(TypeSystem base) {
-        if (base instanceof AbstractTypeSystem system) {
+        if (base instanceof TypeEngine system) {
             return new TestTypeSystemBuilder(system);
         } else {
             throw new IllegalArgumentException();
         }
     }
 
-    public TestTypeSystemBuilder(AbstractTypeSystem base) {
-        super(base.typesDef(), base.parser().constraintParsers(), TestTypeSystem::new);
+    public TestTypeSystemBuilder(TypeEngine base) {
+        super(base.typeDefs(), base.parser().constraintParsers(), TestTypeSystem::new);
     }
 
     @Override

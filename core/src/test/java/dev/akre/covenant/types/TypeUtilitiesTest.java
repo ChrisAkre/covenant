@@ -12,9 +12,9 @@ public class TypeUtilitiesTest {
 
     @Test
     public void testConcatIncompatibleTypes() {
-        Type.GenericType arrayType = (Type.GenericType) SYSTEM.expression("Array<Int>");
-        Type.GenericType objectType = (Type.GenericType) SYSTEM.expression("Object<a: Int>");
-        Type.GenericType intType = (Type.GenericType) SYSTEM.type("Int");
+        Type arrayType = SYSTEM.expression("Array<Int>");
+        Type objectType = SYSTEM.expression("Object<a: Int>");
+        Type intType = SYSTEM.type("Int");
 
         // Array + Object -> bottom
         SYSTEM.assertThat(arrayType).concat(objectType).isBottom();
@@ -31,11 +31,11 @@ public class TypeUtilitiesTest {
 
     @Test
     public void testConcatArrayTypes() {
-        Type.GenericType arrayInt = SYSTEM.expression("Array<Int>");
-        Type.GenericType arrayString = SYSTEM.expression("Array<String>");
-        Type.GenericType arrayEmpty = SYSTEM.expression("Array<>");
-        Type.GenericType arrayIntVariadic = SYSTEM.expression("Array<Int...>");
-        Type.GenericType arrayBool = SYSTEM.expression("Array<Bool>");
+        Type arrayInt = SYSTEM.expression("Array<Int>");
+        Type arrayString = SYSTEM.expression("Array<String>");
+        Type arrayEmpty = SYSTEM.expression("Array<>");
+        Type arrayIntVariadic = SYSTEM.expression("Array<Int...>");
+        Type arrayBool = SYSTEM.expression("Array<Bool>");
 
         // Fixed + Fixed
         SYSTEM.assertThat(TypeUtilities.concatGenericTypes(arrayInt, arrayString))
@@ -64,11 +64,11 @@ public class TypeUtilitiesTest {
 
     @Test
     public void testConcatObjectTypes() {
-        Type.GenericType objA = SYSTEM.expression("Object<a: Int>");
-        Type.GenericType objB = SYSTEM.expression("Object<b: String>");
-        Type.GenericType objAOpt = SYSTEM.expression("Object<a?: Int>");
-        Type.GenericType objANew = SYSTEM.expression("Object<a: Float>");
-        Type.GenericType objOpen = SYSTEM.expression("Object<...>");
+        Type objA = SYSTEM.expression("Object<a: Int>");
+        Type objB = SYSTEM.expression("Object<b: String>");
+        Type objAOpt = SYSTEM.expression("Object<a?: Int>");
+        Type objANew = SYSTEM.expression("Object<a: Float>");
+        Type objOpen = SYSTEM.expression("Object<...>");
 
         // Simple concat
         SYSTEM.assertThat(TypeUtilities.concatGenericTypes(objA, objB))
@@ -94,7 +94,7 @@ public class TypeUtilitiesTest {
                 .isEquivalentTo("Object<a: Int, ...>");
 
         // Open object with open object (Any is Top)
-        Type.GenericType objOpenAny = SYSTEM.expression("Object<...>");
+        Type objOpenAny = SYSTEM.expression("Object<...>");
         SYSTEM.assertThat(TypeUtilities.concatGenericTypes(objOpenAny, objOpen))
                 .isEquivalentTo("Object<...>");
     }

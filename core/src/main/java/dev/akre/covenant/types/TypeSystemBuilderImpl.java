@@ -4,16 +4,16 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Fluent builder for creating a AbstractTypeSystem.
+ * Fluent builder for creating a TypeEngine.
  */
-public class TypeSystemBuilderImpl extends AbstractTypeSystemBuilder<TypeSystemBuilderImpl, AbstractTypeSystem> {
+public class TypeSystemBuilderImpl extends AbstractTypeSystemBuilder<TypeSystemBuilderImpl, TypeEngine> {
 
     public TypeSystemBuilderImpl() {
-        super(Map.of(), List.of(RegexConstraint.parser(), LengthConstraint.parser(), BooleanConstraint.parser(), NumberConstraint.parser(), StringConstraint.parser()), TypeSystemImpl::new);
+        super(Map.of(), List.of(RegexConstraint.parser(), LengthConstraint.parser(), BooleanConstraint.parser(), NumberConstraint.parser(), StringConstraint.parser()), DefaultTypeEngine::new);
     }
 
-    public TypeSystemBuilderImpl(AbstractTypeSystem base) {
-        super(base.typesDef(), base.parser().constraintParsers(), TypeSystemImpl::new);
+    public TypeSystemBuilderImpl(TypeEngine base) {
+        super(base.typeDefs(), base.parser().constraintParsers(), DefaultTypeEngine::new);
     }
 
     @Override

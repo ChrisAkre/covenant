@@ -10,7 +10,7 @@ import java.util.Set;
 public record SymbolType(String value) implements TypeDef {
 
     @Override
-    public boolean satisfiesOther(AbstractTypeSystem system, TypeDef other) {
+    public boolean satisfiesOther(TypeEngine system, TypeDef other) {
         if (other instanceof LengthConstraint lc) {
             int len = value.length();
             return len >= lc.min() && (lc.max() == null || len <= lc.max());
@@ -19,7 +19,7 @@ public record SymbolType(String value) implements TypeDef {
     }
 
     @Override
-    public Collection<TypeDef> prune(AbstractTypeSystem system, TypeDef other) {
+    public Collection<TypeDef> prune(TypeEngine system, TypeDef other) {
         if (other instanceof SymbolType s) {
             return this.value.equals(s.value()) ? Set.of(this) : Set.of();
         }
@@ -27,7 +27,7 @@ public record SymbolType(String value) implements TypeDef {
     }
 
     @Override
-    public Collection<TypeDef> graft(AbstractTypeSystem system, TypeDef other) {
+    public Collection<TypeDef> graft(TypeEngine system, TypeDef other) {
         if (other instanceof SymbolType s) {
             return this.value.equals(s.value()) ? Set.of(this) : null;
         }
@@ -35,7 +35,7 @@ public record SymbolType(String value) implements TypeDef {
     }
 
     @Override
-    public Collection<TypeDef> invert(AbstractTypeSystem system) {
+    public Collection<TypeDef> invert(TypeEngine system) {
         return null;
     }
 

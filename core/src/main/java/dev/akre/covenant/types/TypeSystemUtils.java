@@ -20,6 +20,7 @@ public class TypeSystemUtils {
             case IntersectionType i -> i.members().stream().anyMatch(TypeSystemUtils::isPrimitive);
             case NominalDef n -> n.attributes().contains(dev.akre.covenant.api.TypeAttribute.STRING_SEMANTICS) ||
                     n.attributes().contains(dev.akre.covenant.api.TypeAttribute.NUMERIC_SEMANTICS) ||
+                    n.attributes().contains(dev.akre.covenant.api.TypeAttribute.INTEGER_SEMANTICS) ||
                     n.attributes().contains(dev.akre.covenant.api.TypeAttribute.BOOLEAN_SEMANTICS) ||
                     n.attributes().contains(dev.akre.covenant.api.TypeAttribute.NULL_SEMANTICS);
             case GenericTypeDef g -> isPrimitive(g.template());
@@ -27,14 +28,14 @@ public class TypeSystemUtils {
         };
     }
 
-    public static TypeDef valueTypeOf(AbstractTypeSystem system, TypeDef t) {
+    public static TypeDef valueTypeOf(TypeEngine system, TypeDef t) {
         return switch (t) {
-            case UnionType u -> system.unionDef(u.members().stream()
+            case UnionType u -> system.union(u.members().stream()
                     .map(m -> valueTypeOf(system, m))
-                    .toArray(TypeDef[]::new));
-            case IntersectionType i -> system.intersectDef(i.members().stream()
+                    .toList());
+            case IntersectionType i -> system.intersect(i.members().stream()
                     .map(m -> valueTypeOf(system, m))
-                    .toArray(TypeDef[]::new));
+                    .toList());
             case GenericTypeDef g -> {
                 List<TypeDef> specificValueTypes = new ArrayList<>();
                 TypeDef spreadType = null;
@@ -51,7 +52,7 @@ public class TypeSystemUtils {
                 }
                 TypeDef result;
                 if (!specificValueTypes.isEmpty()) {
-                    result = system.unionDef(specificValueTypes.toArray(new TypeDef[0]));
+                    result = system.union(specificValueTypes);
                 } else if (spreadType != null) {
                     result = spreadType;
                 } else {
@@ -65,11 +66,11 @@ public class TypeSystemUtils {
         };
     }
 
-    public static TypeDef termAt(AbstractTypeSystem system, TypeDef subject, String segment) {
+    public static TypeDef termAt(TypeEngine system, TypeDef subject, String segment) {
         return termAt(system, subject, new SymbolType(segment));
     }
 
-    public static TypeDef termAt(AbstractTypeSystem system, TypeDef subject, List<String> segments) {
+    public static TypeDef termAt(TypeEngine system, TypeDef subject, List<String> segments) {
         TypeDef current = subject;
         for (String segment : segments) {
             current = termAt(system, current, segment);
@@ -77,17 +78,17 @@ public class TypeSystemUtils {
         return current;
     }
 
-    public static TypeDef termAt(AbstractTypeSystem system, TypeDef subject, TypeDef segment) {
+    public static TypeDef termAt(TypeEngine system, TypeDef subject, TypeDef segment) {
         if (subject == null || segment == null) {
             return null;
         }
         return switch (subject) {
-            case UnionType u -> system.unionDef(u.members().stream()
+            case UnionType u -> system.union(u.members().stream()
                     .map(m -> termAt(system, m, segment))
-                    .toArray(TypeDef[]::new));
-            case IntersectionType i -> system.intersectDef(i.members().stream()
+                    .toList());
+            case IntersectionType i -> system.intersect(i.members().stream()
                     .map(m -> termAt(system, m, segment))
-                    .toArray(TypeDef[]::new));
+                    .toList());
             case NegationType n -> system.negateDef(termAt(system, n.inner(), segment));
             case LengthConstraint lc -> {
                 String resolvedSegment = getResolvedSegment(segment);
@@ -128,7 +129,7 @@ public class TypeSystemUtils {
                         }
                     }
                     if (!matchingConstraints.isEmpty()) {
-                        yield matchingConstraints.size() == 1 ? matchingConstraints.get(0) : system.intersectDef(matchingConstraints.toArray(new TypeDef[0]));
+                        yield matchingConstraints.size() == 1 ? matchingConstraints.get(0) : system.intersect(matchingConstraints);
                     }
                     // Check if open
                     for (TypeDefParam tp : g.parameters()) {
@@ -149,7 +150,7 @@ public class TypeSystemUtils {
                                     if (index >= current) {
                                         TypeDef nullType = system.nilDef();
                                         if (nullType != null) {
-                                            yield system.unionDef(type, nullType);
+                                            yield system.union(type, nullType);
                                         }
                                         yield type; // Fallback if Null not defined
                                     }
@@ -358,7 +359,7 @@ public class TypeSystemUtils {
     }
 
     public static <T extends Collection<TypeDef>> Function<T, TypeDef> wrap(
-            AbstractTypeSystem system, BiFunction<AbstractTypeSystem, Collection<TypeDef>, TypeDef> wrapper) {
+            TypeEngine system, BiFunction<TypeEngine, Collection<TypeDef>, TypeDef> wrapper) {
         return c ->
                 c.isEmpty() ? system.bottomDef() : c.size() == 1 ? c.iterator().next() : wrapper.apply(system, c);
     }
@@ -404,22 +405,34 @@ public class TypeSystemUtils {
     }
 
     public static NominalDef updateNominalDef(
-            AbstractTypeSystem ignoredSystem,
+            TypeEngine ignoredSystem,
             NominalDef type,
             Collection<String> parentNames,
             TypeAttribute attribute) {
+        return updateNominalDef(ignoredSystem, type, parentNames, attribute, null);
+    }
+
+    public static NominalDef updateNominalDef(
+            TypeEngine ignoredSystem,
+            NominalDef type,
+            Collection<String> parentNames,
+            TypeAttribute attribute,
+            Collection<TypeDef> domain) {
         EnumSet<TypeAttribute> newAttributes = append(type.attributes(), attribute);
         Set<String> newNames = concat(type.parentNames(), parentNames);
+        Set<TypeDef> newDomain = domain == null || domain.isEmpty()
+                ? type.domain()
+                : concat(type.domain(), domain);
         return switch (type) {
             case TopType ignored -> throw new IllegalArgumentException("cannot modify top");
             case BottomType ignored -> throw new IllegalArgumentException("cannot modify bottom");
-            case AtomType a -> new AtomType(a.name(), newNames, newAttributes);
+            case AtomType a -> new AtomType(a.name(), newNames, newAttributes, newDomain);
             case TemplateType t -> new TemplateType(t.name(), newNames, t.constructor(), newAttributes);
         };
     }
 
     public static TemplateType updateTemplate(
-            AbstractTypeSystem ignoredSystem,
+            TypeEngine ignoredSystem,
             NominalDef last,
             AbstractTypeSystemBuilder.PatternConstructor.Pattern pattern,
             Integer min,

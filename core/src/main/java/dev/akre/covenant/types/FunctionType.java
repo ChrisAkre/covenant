@@ -18,17 +18,17 @@ public record FunctionType(Set<Signature> signatures) implements ApplicableDef {
      * Evaluates the function call against the provided argument types.
      */
     @Override
-    public TypeDef evaluate(AbstractTypeSystem system, List<TypeDef> args) {
+    public TypeDef evaluate(TypeEngine system, List<TypeDef> args) {
         List<OverloadDef> resolvedOverloads = overloads(system, args);
         if (resolvedOverloads.isEmpty()) {
             return system.bottomDef();
         }
-        return system.unionDef(
-                resolvedOverloads.stream().map(OverloadDef::returnType).toArray(TypeDef[]::new));
+        return system.union(
+                resolvedOverloads.stream().map(OverloadDef::returnType).toList());
     }
 
     @Override
-    public List<OverloadDef> overloads(AbstractTypeSystem system, List<TypeDef> args) {
+    public List<OverloadDef> overloads(TypeEngine system, List<TypeDef> args) {
 
         // 1. Explicit UnionType Permutation (Mutually Recursive)
         if (args.stream().anyMatch(a -> a instanceof UnionType)) {
@@ -77,7 +77,7 @@ public record FunctionType(Set<Signature> signatures) implements ApplicableDef {
         return List.of();
     }
 
-    private List<OverloadDef> overloadsConcrete(AbstractTypeSystem system, List<TypeDef> args) {
+    private List<OverloadDef> overloadsConcrete(TypeEngine system, List<TypeDef> args) {
         for (Signature sig : signatures) {
             List<OverloadDef> result = sig.overloadsConcrete(system, args);
             if (!result.isEmpty()) {
@@ -88,7 +88,7 @@ public record FunctionType(Set<Signature> signatures) implements ApplicableDef {
     }
 
     @Override
-    public Collection<TypeDef> prune(AbstractTypeSystem system, TypeDef other) {
+    public Collection<TypeDef> prune(TypeEngine system, TypeDef other) {
         if (this.satisfiesOther(system, other)) {
             return Set.of(this);
         } else if (other.satisfiesOther(system, this)) {
@@ -102,7 +102,7 @@ public record FunctionType(Set<Signature> signatures) implements ApplicableDef {
     }
 
     @Override
-    public Collection<TypeDef> graft(AbstractTypeSystem system, TypeDef other) {
+    public Collection<TypeDef> graft(TypeEngine system, TypeDef other) {
         if (other.satisfiesOther(system, this)) {
             return Set.of(this);
         } else if (this.satisfiesOther(system, other)) {
@@ -114,12 +114,12 @@ public record FunctionType(Set<Signature> signatures) implements ApplicableDef {
     }
 
     @Override
-    public Collection<TypeDef> invert(AbstractTypeSystem system) {
+    public Collection<TypeDef> invert(TypeEngine system) {
         return null;
     }
 
     @Override
-    public boolean satisfiesOther(AbstractTypeSystem system, TypeDef other) {
+    public boolean satisfiesOther(TypeEngine system, TypeDef other) {
         if (other instanceof FunctionType(Set<Signature> otherSigs)) {
             return otherSigs.stream().allMatch(os -> signatures.stream().anyMatch(s -> s.satisfiesOther(system, os)));
         }
@@ -165,7 +165,7 @@ public record FunctionType(Set<Signature> signatures) implements ApplicableDef {
 
 
         @Override
-        public List<OverloadDef> overloads(AbstractTypeSystem system, List<TypeDef> args) {
+        public List<OverloadDef> overloads(TypeEngine system, List<TypeDef> args) {
             if (args.stream().anyMatch(a -> a instanceof UnionType)) {
                 List<OverloadDef> aggregated = new ArrayList<>();
                 for (List<TypeDef> permutation : permutateUnions(args)) {
@@ -176,7 +176,7 @@ public record FunctionType(Set<Signature> signatures) implements ApplicableDef {
             return overloadsConcrete(system, args);
         }
 
-        private List<OverloadDef> overloadsConcrete(AbstractTypeSystem system, List<TypeDef> args) {
+        private List<OverloadDef> overloadsConcrete(TypeEngine system, List<TypeDef> args) {
             return UnificationUtils.unify(system, expr, args, partialBindings)
                     .map(scope -> {
                         TypeDef ret = scope.resolve(expr.returnType());
@@ -189,17 +189,17 @@ public record FunctionType(Set<Signature> signatures) implements ApplicableDef {
         }
 
         @Override
-        public TypeDef evaluate(AbstractTypeSystem system, List<TypeDef> args) {
+        public TypeDef evaluate(TypeEngine system, List<TypeDef> args) {
             List<OverloadDef> resolvedOverloads = overloads(system, args);
             if (resolvedOverloads.isEmpty()) {
                 return system.bottomDef();
             }
-            return system.unionDef(
-                    resolvedOverloads.stream().map(OverloadDef::returnType).toArray(TypeDef[]::new));
+            return system.union(
+                    resolvedOverloads.stream().map(OverloadDef::returnType).toList());
         }
 
         @Override
-        public boolean satisfiesOther(AbstractTypeSystem system, TypeDef other) {
+        public boolean satisfiesOther(TypeEngine system, TypeDef other) {
             if (other instanceof FunctionType(Set<Signature> otherSignatures)) {
                 return otherSignatures.stream().allMatch(os -> satisfiesOther(system, os));
             }
@@ -239,7 +239,7 @@ public record FunctionType(Set<Signature> signatures) implements ApplicableDef {
         }
 
         @Override
-        public Collection<TypeDef> prune(AbstractTypeSystem system, TypeDef other) {
+        public Collection<TypeDef> prune(TypeEngine system, TypeDef other) {
             if (this.satisfiesOther(system, other)) {
                 return Set.of(this);
             } else if (other.satisfiesOther(system, this)) {
@@ -253,7 +253,7 @@ public record FunctionType(Set<Signature> signatures) implements ApplicableDef {
         }
 
         @Override
-        public Collection<TypeDef> graft(AbstractTypeSystem system, TypeDef other) {
+        public Collection<TypeDef> graft(TypeEngine system, TypeDef other) {
             if (other.satisfiesOther(system, this)) {
                 return Set.of(this);
             } else if (this.satisfiesOther(system, other)) {
@@ -265,7 +265,7 @@ public record FunctionType(Set<Signature> signatures) implements ApplicableDef {
         }
 
         @Override
-        public Collection<TypeDef> invert(AbstractTypeSystem system) {
+        public Collection<TypeDef> invert(TypeEngine system) {
             return null;
         }
 

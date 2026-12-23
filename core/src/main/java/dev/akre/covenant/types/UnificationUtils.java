@@ -18,7 +18,7 @@ public class UnificationUtils {
     // Fix #7: Extract the mutable extraction state into a record to shrink the
     // extract() parameter list from 8 down to 4.
     private record ExtractionContext(
-            AbstractTypeSystem system,
+            TypeEngine system,
             Set<String> typeVars,
             Map<String, TypeDef> context,
             Map<String, TypeDef> lowerBounds,
@@ -32,7 +32,7 @@ public class UnificationUtils {
     }
 
     public static Optional<Bindings> unify(
-            AbstractTypeSystem system,
+            TypeEngine system,
             TypeExpr.SignatureExpr expr,
             List<TypeDef> args,
             Map<String, TypeDef> startingBindings) {
@@ -82,7 +82,7 @@ public class UnificationUtils {
                 return Optional.empty();
             }
 
-            TypeDef combinedUpper = system.intersectDef(upper, syntacticUpper);
+            TypeDef combinedUpper = system.intersect(upper, syntacticUpper);
 
             // Never encountered covariantly → fall back to combined upper bound.
             TypeDef resolved = (lower == null) ? combinedUpper : lower;
@@ -120,9 +120,9 @@ public class UnificationUtils {
                 String name = ref.name();
                 if (isCovariant) {
                     // Fix #6: Use merge() to eliminate the double-lookup pattern.
-                    ctx.lowerBounds().merge(name, actual, ctx.system()::unionDef);
+                    ctx.lowerBounds().merge(name, actual, ctx.system()::union);
                 } else {
-                    ctx.upperBounds().merge(name, actual, ctx.system()::intersectDef);
+                    ctx.upperBounds().merge(name, actual, ctx.system()::intersect);
                 }
                 return true;
             }
@@ -142,7 +142,7 @@ public class UnificationUtils {
                             if (resolved == null) {
                                 return false;
                             }
-                            knownUnion = ctx.system().unionDef(knownUnion, resolved);
+                            knownUnion = ctx.system().union(knownUnion, resolved);
                         }
                     }
 
@@ -158,7 +158,7 @@ public class UnificationUtils {
 
                     // Core CDNF Subtraction: subtract known components from actual.
                     TypeDef remainder =
-                            ctx.system().intersectDef(actual, ctx.system().negateDef(knownUnion));
+                            ctx.system().intersect(actual, ctx.system().negateDef(knownUnion));
                     return extract(ctx, unknown.getFirst(), remainder, true);
                 } else {
                     // Contravariant Union (rare): C >: A | T  =>  C >: A  AND  C >: T
@@ -201,7 +201,7 @@ public class UnificationUtils {
                         if (tp instanceof TypeDefParam.Positional p && p.variadic() && !expectedIsVariadic) {
                             TypeDef nullType = ctx.system().nilDef();
                             if (nullType != null) {
-                                actualMember = ctx.system().unionDef(actualMember, nullType);
+                                actualMember = ctx.system().union(actualMember, nullType);
                             }
                         }
                     } else {
@@ -218,7 +218,7 @@ public class UnificationUtils {
                                 // Apply null-padding if expected is positional.
                                 TypeDef nullType = ctx.system().nilDef();
                                 if (nullType != null) {
-                                    actualMember = ctx.system().unionDef(actualMember, nullType);
+                                    actualMember = ctx.system().union(actualMember, nullType);
                                 }
                             }
                         } else if (expectedIsVariadic) {
@@ -305,7 +305,7 @@ public class UnificationUtils {
      * Calculates the maximum accepted domain for a given signature based on its upper bounds.
      * Returns an empty list if the arity does not match the provided argument count.
      */
-    public static List<TypeDef> resolveSignatureDomain(AbstractTypeSystem system, FunctionType.Signature sig, int argCount) {
+    public static List<TypeDef> resolveSignatureDomain(TypeEngine system, FunctionType.Signature sig, int argCount) {
         if (sig.expr() == null) return Collections.emptyList();
 
         Map<String, TypeDef> bounds = new HashMap<>(sig.partialBindings());
@@ -340,12 +340,12 @@ public class UnificationUtils {
      * Slices the provided arguments against the signature's domain.
      * Returns null if any resulting argument evaluates to Bottom (meaning the sets are disjoint).
      */
-    public static List<TypeDef> projectArguments(AbstractTypeSystem system, List<TypeDef> args, List<TypeDef> domain) {
+    public static List<TypeDef> projectArguments(TypeEngine system, List<TypeDef> args, List<TypeDef> domain) {
         if (args.size() != domain.size()) return null;
 
         List<TypeDef> projectedArgs = new ArrayList<>();
         for (int i = 0; i < args.size(); i++) {
-            TypeDef projected = system.intersectDef(args.get(i), domain.get(i));
+            TypeDef projected = system.intersect(args.get(i), domain.get(i));
 
             // If the intersection is Bottom, but the original arg wasn't Bottom,
             // the argument falls completely outside this signature's domain.
@@ -361,13 +361,13 @@ public class UnificationUtils {
      * Proves that the union of all successfully evaluated domains fully subsumes
      * the original arguments passed to the function.
      */
-    public static boolean verifyDomainCoverage(AbstractTypeSystem system, List<TypeDef> originalArgs, List<List<TypeDef>> successfulDomains) {
+    public static boolean verifyDomainCoverage(TypeEngine system, List<TypeDef> originalArgs, List<List<TypeDef>> successfulDomains) {
         if (successfulDomains.isEmpty()) return false;
 
         for (int i = 0; i < originalArgs.size(); i++) {
             TypeDef unionOfDomains = system.bottomDef();
             for (List<TypeDef> dom : successfulDomains) {
-                unionOfDomains = system.unionDef(unionOfDomains, dom.get(i));
+                unionOfDomains = system.union(unionOfDomains, dom.get(i));
             }
 
             // If the original argument contains types not covered by the successful domains, fail.

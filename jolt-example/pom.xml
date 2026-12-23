@@ -13,13 +13,19 @@
     <dependencies>
         <dependency>
             <groupId>dev.akre.covenant</groupId>
+            <artifactId>typesystem-api</artifactId>
+            <version>0.1.18-SNAPSHOT</version>
+        </dependency>
+        <dependency>
+            <groupId>dev.akre.covenant</groupId>
             <artifactId>typesystem-core</artifactId>
-            <version>0.1.17-SNAPSHOT</version>
+            <version>0.1.18-SNAPSHOT</version>
+            <scope>runtime</scope>
         </dependency>
         <dependency>
             <groupId>tools.jackson.core</groupId>
             <artifactId>jackson-databind</artifactId>
-            <version>3.0.0-rc1</version>
+            <version>3.1.1</version>
         </dependency>
         <dependency>
             <groupId>com.bazaarvoice.jolt</groupId>
@@ -34,13 +40,13 @@
         <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter</artifactId>
-            <version>5.10.1</version>
+            <version>6.0.3</version>
             <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter-params</artifactId>
-            <version>5.10.1</version>
+            <version>6.0.3</version>
             <scope>test</scope>
         </dependency>
         <dependency>

@@ -40,9 +40,61 @@ public class ConstraintsTest {
         // Int is a subtype of Float in JsonTypeSystem
         system.assertThat("Int & gt 0.5").isEquivalentTo("Int & gt 0.5");
         system.assertThat("1.0 & Int").isEquivalentTo("Int & eq 1.0");
+        system.assertThat("1.5 & Int").isEquivalentTo("bottom");
+    }
 
-        // FIXME: Int & eq 1.5 should probably be bottom, but we don't have integer-ness enforcement yet
-        // system.assertThat("1.5 & Int").isEquivalentTo("bottom");
+    @Test
+    public void testIntegerConstraintEnforcement() {
+        TestTypeSystem system = new TestTypeSystemBuilder(JsonTypeSystem.INSTANCE).build();
+
+        // Fractional equality against Int collapses to bottom
+        system.assertThat("Int & eq 1.5").isBottom();
+        system.assertThat("Int & eq -0.5").isBottom();
+        system.assertThat("1.5 & Int").isBottom();
+
+        // Integral floats remain valid when intersected with Int
+        system.assertThat("1.0 & Int").isEquivalentTo("1");
+        system.assertThat("Int & eq -2.0").isEquivalentTo("-2");
+
+        // Fractional inequality is always satisfied by Int
+        system.assertThat("Int & neq 1.5").isEquivalentTo("Int");
+        system.assertThat("Int").satisfies("neq 1.5");
+
+        // Bound tightening on positive and negative ranges
+        system.assertThat("Int & gt 0.5").isEquivalentTo("Int & gte 1");
+        system.assertThat("Int & gt 0").isEquivalentTo("Int & gte 1");
+        system.assertThat("Int & gt 0").satisfies("gt 0.5");
+        system.assertThat("Int & gte -0.5").isEquivalentTo("Int & gte 0");
+        system.assertThat("Int & lte -0.5").isEquivalentTo("Int & lte -1");
+        system.assertThat("Int & lt 1").isEquivalentTo("Int & lte 0");
+
+        // Empty integer intervals collapse to bottom
+        system.assertThat("Int & gt 0 & lt 1").isBottom();
+        system.assertThat("Int & gt 0.5 & lt 1").isBottom();
+        system.assertThat("Int & gt -1 & lt 0").isBottom();
+        system.assertThat("Int & gte 0.2 & lte 0.8").isBottom();
+
+        // Single-integer intervals collapse to exact equality
+        system.assertThat("Int & gt 0 & lt 2").isEquivalentTo("1");
+        system.assertThat("Int & gt 0.5 & lt 1.5").isEquivalentTo("1");
+        system.assertThat("Int & gte -1.5 & lte -0.5").isEquivalentTo("-1");
+        system.assertThat("Int & gte 1 & lte 2 & neq 1").isEquivalentTo("2");
+        system.assertThat("Int & gte 1 & lte 2 & neq 1 & neq 2").isBottom();
+
+        // Non-integral numeric types are unaffected
+        system.assertThat("Float & eq 1.5").notSatisfies("bottom");
+        system.assertThat("Float & gt 0.5 & lt 1").notSatisfies("bottom");
+        system.assertThat("Number & eq 1.5").notSatisfies("bottom");
+
+        // Subtypes of an integer atom inherit integer semantics; opt-in respects tabula rasa
+        TestTypeSystem custom = new TestTypeSystemBuilder(JsonTypeSystem.INSTANCE)
+                .atom("Byte").satisfies("Int")
+                .atom("Decimal").satisfies("Number")
+                .build();
+
+        custom.assertThat("Byte & eq 1.5").isBottom();
+        custom.assertThat("Byte & gt 0 & lt 1").isBottom();
+        custom.assertThat("Decimal & eq 1.5").notSatisfies("bottom");
     }
 
     @Test
