@@ -1,5 +1,7 @@
 package dev.akre.covenant.types;
 
+import dev.akre.covenant.test.TestTypeSystem;
+import dev.akre.covenant.test.TestTypeSystemBuilder;
 import org.junit.jupiter.api.Test;
 
 public class FunctionsEvaluationTest {
@@ -11,7 +13,6 @@ public class FunctionsEvaluationTest {
                 .build();
 
         system.assertThat("Id").withArgs("String").evaluatesTo("String");
-
         system.assertThat("Id").withArgs("Int").evaluatesTo("Int");
     }
 
@@ -35,9 +36,7 @@ public class FunctionsEvaluationTest {
                 .build();
 
         system.assertThat("First").withArgs("Array<Bool...>").evaluatesTo("Bool?");
-
         system.assertThat("First").withArgs("Array<String, Int>").evaluatesTo("String");
-
         system.assertThat("First").withArgs("Array<Int, String>").evaluatesTo("Int");
     }
 
@@ -48,7 +47,6 @@ public class FunctionsEvaluationTest {
                 .build();
 
         system.assertThat("LastElements").withArgs("Array<String, Int, Int>").evaluatesTo("Array<Int...>");
-
         system.assertThat("LastElements").withArgs("Int").isBottom();
     }
 
@@ -98,8 +96,7 @@ public class FunctionsEvaluationTest {
         system.assertThat("ApplyCallback").withArgs("String", "(Any) -> Any").evaluatesTo("String");
 
         // Contravariant failure: A callback accepting only `Int` cannot process a `String`.
-        // Assuming evaluation failure returns bottom/nil in your DSL.
-        system.assertThat("ApplyCallback").withArgs("String", "(Int) -> Any").evaluatesTo("bottom");
+        system.assertThat("ApplyCallback").withArgs("String", "(Int) -> Any").isBottom();
     }
 
     @Test
@@ -128,10 +125,8 @@ public class FunctionsEvaluationTest {
         // Exact positional match
         system.assertThat("ExtractTwo").withArgs("Array<Int, String>").evaluatesTo("Int | String");
 
-        // Partial positional match: T2 must gracefully pad to Null
-        system.assertThat("ExtractTwo")
-                .withArgs("Array<Int>") // Equivalently Array<Int, bottom...>
-                .isBottom();
+        // Partial positional match: fails to match two required elements
+        system.assertThat("ExtractTwo").withArgs("Array<Int>").isBottom();
 
         // Variadic spread match: T1 is Bool, T2 evaluates the remainder of the spread (Bool | Null)
         system.assertThat("ExtractTwo").withArgs("Array<Bool...>").evaluatesTo("Bool | Null");
@@ -140,7 +135,6 @@ public class FunctionsEvaluationTest {
     @Test
     public void testBoundedGenerics() {
         TestTypeSystem system = new TestTypeSystemBuilder(JsonTypeSystem.INSTANCE)
-                // Assuming `Number` is a supertype of `Int` and `Float`
                 .functionAlias("Clamp", "<T: Number>(T, T, T) -> T")
                 .build();
 
@@ -150,7 +144,7 @@ public class FunctionsEvaluationTest {
         system.assertThat("Clamp").withArgs("Int", "Float", "Int").evaluatesTo("Int | Float");
 
         // Fails generic constraint (String is not a Number)
-        system.assertThat("Clamp").withArgs("String", "String", "String").evaluatesTo("bottom");
+        system.assertThat("Clamp").withArgs("String", "String", "String").isBottom();
     }
 
     @Test
@@ -166,6 +160,51 @@ public class FunctionsEvaluationTest {
         system.assertThat("Pick").withArgs("String | Null", "String").evaluatesTo("String | Null");
     }
 
+    // =========================================================================
+    // Overload Resolution & Domain Splitting (merged from OverloadsTest)
+    // =========================================================================
+
     @Test
-    public void testUnions() {}
+    public void testToStringOverloads() {
+        TestTypeSystem system = new TestTypeSystemBuilder(JsonTypeSystem.INSTANCE)
+                .functionAlias("to_string", "(<T: ~Null>(T) -> String) & ((Null) -> Null)")
+                .build();
+
+        // to_string(Int | Null) should have overloads (Int) -> String and (Null) -> Null
+        system.assertThat("to_string")
+                .withArgs("Int | Null")
+                .overloadsTo("(Int) -> String", "(Null) -> Null")
+                .evaluatesTo("String?");
+    }
+
+    @Test
+    public void testGenericOverloads() {
+        TestTypeSystem system = new TestTypeSystemBuilder(JsonTypeSystem.INSTANCE)
+                .functionAlias("Id", "<T>(T) -> T")
+                .build();
+
+        system.assertThat("Id")
+                .withArgs("String | Int")
+                .overloadsTo("(String) -> String", "(Int) -> Int");
+    }
+
+    @Test
+    public void testConcreteOverloads() {
+        TestTypeSystem system = new TestTypeSystemBuilder(JsonTypeSystem.INSTANCE)
+                .functionAlias("f", "(Int) -> Int", "(String) -> String")
+                .build();
+
+        system.assertThat("f")
+                .withArgs("Int | String")
+                .overloadsTo("(Int) -> Int", "(String) -> String")
+                .evaluatesTo("String|Int");
+    }
+
+    @Test
+    public void testDomainSplitting() {
+        TestTypeSystem system = TestTypeSystem.of(JsonTypeSystem.INSTANCE);
+        system.assertThat("<T1:~Null>(T1, Any) -> T1 & (Null, T2) -> T2")
+                .withArgs("top", "~Null")
+                .evaluatesTo("~Null");
+    }
 }

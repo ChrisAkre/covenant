@@ -99,7 +99,7 @@ public record GenericTypeDef(
         // Disjoint templates
         if (other instanceof GenericTypeDef g && !g.template().equals(template)) return Set.of();
         if (other instanceof TemplateType t && !t.equals(template)) return Set.of();
-        if (other instanceof AtomType a && !system.satisfies(template, a)) return Set.of();
+        if (other instanceof AtomType a && !system.isSubtypeOf(template, a)) return Set.of();
 
         if (other instanceof GenericTypeDef otherGeneric && template.equals(otherGeneric.template())) {
             if (pattern == AbstractTypeSystemBuilder.PatternConstructor.Pattern.OBJECT && otherGeneric.pattern() == AbstractTypeSystemBuilder.PatternConstructor.Pattern.OBJECT) {

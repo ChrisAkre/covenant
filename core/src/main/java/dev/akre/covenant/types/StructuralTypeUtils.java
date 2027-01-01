@@ -20,7 +20,7 @@ public final class StructuralTypeUtils {
         // If BOTH are standard arrays (only spreads, no positionals), use spread covariance
         if (self.parameters().stream().noneMatch(p -> p instanceof TypeDefParam.Positional) &&
             other.parameters().stream().noneMatch(p -> p instanceof TypeDefParam.Positional)) {
-            return system.satisfies(t1Spread, t2Spread);
+            return system.isSubtypeOf(t1Spread, t2Spread);
         }
 
         TypeDef nullType = system.nilDef();
@@ -39,13 +39,13 @@ public final class StructuralTypeUtils {
 
                 if (pos1.variadic()) {
                     if (!pos2.variadic()) {
-                        if (!system.satisfies(system.union(type1, nullType), type2)) {
+                        if (!system.isSubtypeOf(system.union(type1, nullType), type2)) {
                             return false;
                         }
                         j++;
                         continue;
                     }
-                    return system.satisfies(type1, type2);
+                    return system.isSubtypeOf(type1, type2);
                 }
 
                 if (pos2.variadic()) {
@@ -54,14 +54,14 @@ public final class StructuralTypeUtils {
                         if (rem instanceof TypeDefParam.Positional remPos) {
                             TypeDef t = rem.type();
                             TypeDef sourceType = remPos.variadic() ? system.union(t, nullType) : t;
-                            if (!system.satisfies(sourceType, system.union(type2, nullType))) return false;
+                            if (!system.isSubtypeOf(sourceType, system.union(type2, nullType))) return false;
                         }
                         i++;
                     }
                     return true;
                 }
 
-                if (!system.satisfies(type1, type2)) {
+                if (!system.isSubtypeOf(type1, type2)) {
                     return false;
                 }
                 i++;
@@ -88,7 +88,7 @@ public final class StructuralTypeUtils {
         for (TypeDefParam tp1 : self.parameters()) {
             if (tp1 instanceof TypeDefParam.Named n1) {
                 TypeDef requiredType = TypeSystemUtils.termAt(system, other, n1.name());
-                if (!system.satisfies(n1.type(), requiredType)) return false;
+                if (!system.isSubtypeOf(n1.type(), requiredType)) return false;
             } else if (tp1 instanceof TypeDefParam.Constrained c1) {
                 List<TypeDef> overlappingConstraints = new java.util.ArrayList<>();
                 for (TypeDefParam tp2 : other.parameters()) {
@@ -101,14 +101,14 @@ public final class StructuralTypeUtils {
                 
                 if (!overlappingConstraints.isEmpty()) {
                     TypeDef requiredType = overlappingConstraints.size() == 1 ? overlappingConstraints.get(0) : system.intersect(overlappingConstraints);
-                    if (!system.satisfies(c1.type(), requiredType)) return false;
+                    if (!system.isSubtypeOf(c1.type(), requiredType)) return false;
                 }
                 
                 if (overlappingConstraints.isEmpty()) {
-                    if (!otherIsOpen || !system.satisfies(c1.type(), otherSpreadType)) return false;
+                    if (!otherIsOpen || !system.isSubtypeOf(c1.type(), otherSpreadType)) return false;
                 }
             } else if (tp1 instanceof TypeDefParam.Spread s1) {
-                if (!otherIsOpen || !system.satisfies(s1.type(), otherSpreadType)) return false;
+                if (!otherIsOpen || !system.isSubtypeOf(s1.type(), otherSpreadType)) return false;
                 for (TypeDefParam tp2 : other.parameters()) {
                     if (tp2 instanceof TypeDefParam.Named n2 && self.findNamed(n2.name()) == null) {
                         boolean governedByConstraint = false;
@@ -119,10 +119,10 @@ public final class StructuralTypeUtils {
                             }
                         }
                         if (!governedByConstraint) {
-                            if (!system.satisfies(s1.type(), n2.type())) return false;
+                            if (!system.isSubtypeOf(s1.type(), n2.type())) return false;
                         }
                     } else if (tp2 instanceof TypeDefParam.Constrained c2 && self.findConstrained(c2.constraint()) == null) {
-                        if (!system.satisfies(s1.type(), c2.type())) return false;
+                        if (!system.isSubtypeOf(s1.type(), c2.type())) return false;
                     }
                 }
             }
@@ -131,9 +131,9 @@ public final class StructuralTypeUtils {
         for (TypeDefParam tp2 : other.parameters()) {
             if (tp2 instanceof TypeDefParam.Named n2 && !n2.optional()) {
                 TypeDef thisType = TypeSystemUtils.termAt(system, self, n2.name());
-                if (system.bottomDef().equals(thisType) || !system.satisfies(thisType, n2.type())) {
+                if (system.bottomDef().equals(thisType) || !system.isSubtypeOf(thisType, n2.type())) {
                     TypeDef nullType = system.nilDef();
-                    if (nullType == null || !system.satisfies(nullType, n2.type())) {
+                    if (nullType == null || !system.isSubtypeOf(nullType, n2.type())) {
                         return false;
                     }
                 }

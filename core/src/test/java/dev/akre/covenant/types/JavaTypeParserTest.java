@@ -1,5 +1,7 @@
 package dev.akre.covenant.types;
 
+import dev.akre.covenant.test.TestTypeSystem;
+
 import dev.akre.covenant.api.Type;
 import org.junit.jupiter.api.Test;
 import java.util.List;
@@ -17,25 +19,25 @@ public class JavaTypeParserTest {
     @Test
     public void testPrimitives() {
         Type str = parser.parse(String.class);
-        typeSystem.assertThat(str).isEquivalentTo("String");
+        typeSystem.assertThat(str).equivalentTo("String");
 
         Type i = parser.parse(int.class);
-        typeSystem.assertThat(i).isEquivalentTo("Int");
+        typeSystem.assertThat(i).equivalentTo("Int");
 
         Type iWrapper = parser.parse(Integer.class);
-        typeSystem.assertThat(iWrapper).isEquivalentTo("Int");
+        typeSystem.assertThat(iWrapper).equivalentTo("Int");
 
         Type bool = parser.parse(boolean.class);
-        typeSystem.assertThat(bool).isEquivalentTo("Bool");
+        typeSystem.assertThat(bool).equivalentTo("Bool");
 
         Type boolWrapper = parser.parse(Boolean.class);
-        typeSystem.assertThat(boolWrapper).isEquivalentTo("Bool");
+        typeSystem.assertThat(boolWrapper).equivalentTo("Bool");
 
         Type floatNum = parser.parse(float.class);
-        typeSystem.assertThat(floatNum).isEquivalentTo("Float");
+        typeSystem.assertThat(floatNum).equivalentTo("Float");
 
         Type num = parser.parse(Number.class);
-        typeSystem.assertThat(num).isEquivalentTo("Number");
+        typeSystem.assertThat(num).equivalentTo("Number");
     }
 
     enum Status {
@@ -45,7 +47,7 @@ public class JavaTypeParserTest {
     @Test
     public void testEnum() {
         Type status = parser.parse(Status.class);
-        typeSystem.assertThat(status).isEquivalentTo("String & (eq 'ACTIVE' | eq 'INACTIVE')");
+        typeSystem.assertThat(status).equivalentTo("String & (eq 'ACTIVE' | eq 'INACTIVE')");
     }
 
     @Test

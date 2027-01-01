@@ -138,7 +138,7 @@ public record NumberConstraint(Operator operator, BigDecimal value) implements V
     @Override
     public boolean satisfiesOther(TypeEngine system, TypeDef other) {
         if (!(other instanceof NumberConstraint nc)) {
-            return system.findDef("Number").map(base -> system.satisfies(base, other))
+            return system.findDef("Number").map(base -> system.isSubtypeOf(base, other))
                     .orElse(false);
         }
         return this.operator.satisfies(nc.operator(), this.value, nc.value());

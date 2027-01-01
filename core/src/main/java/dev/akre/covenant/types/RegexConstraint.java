@@ -105,7 +105,7 @@ public record RegexConstraint(Operator operator, String value) implements ValueC
     @Override
     public boolean satisfiesOther(TypeEngine system, TypeDef other) {
         if (!(other instanceof RegexConstraint(Operator otherOperator, String otherValue))) {
-            return system.findDef("String").map(base -> system.satisfies(base, other))
+            return system.findDef("String").map(base -> system.isSubtypeOf(base, other))
                     .orElse(false);
         }
         return this.operator.satisfies(otherOperator, this.value, otherValue);

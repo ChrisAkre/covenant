@@ -1,5 +1,6 @@
 package dev.akre.covenant.types;
 
+import dev.akre.covenant.test.TestTypeSystem;
 import org.junit.jupiter.api.Test;
 
 public class FunctionParsingTest {
@@ -11,7 +12,7 @@ public class FunctionParsingTest {
         // & inside a function return type binds tighter than the function arrow
         system.assertThat("(String) -> Int & Null")
                 .printsLike("(String) -> Int & Null") // Int & Null evaluates to bottom eventually, but syntactically it's parsed in the return type
-                .withArgs("String").evaluatesTo("bottom");
+                .withArgs("String").isBottom();
 
         system.assertThat("(String) -> String & ~Null")
                 .printsLike("(String) -> String & ~Null")

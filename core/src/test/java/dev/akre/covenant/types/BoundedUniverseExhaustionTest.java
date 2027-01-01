@@ -1,5 +1,8 @@
 package dev.akre.covenant.types;
 
+import dev.akre.covenant.test.TestTypeSystem;
+import dev.akre.covenant.test.TestTypeSystemBuilder;
+
 import static org.junit.jupiter.api.Assertions.*;
 
 import org.junit.jupiter.api.Test;
@@ -22,7 +25,7 @@ public class BoundedUniverseExhaustionTest {
         system.assertThat("top").satisfies("Number | String");
 
         // Excluding only Int and String leaves Float and Number
-        system.assertThat("~Int & ~String").notSatisfies("bottom");
+        system.assertThat("~Int & ~String").isNotBottom();
     }
 
     @Test
@@ -47,15 +50,15 @@ public class BoundedUniverseExhaustionTest {
         system.assertThat("Polygon & ~Triangle").satisfies("Square");
 
         // Partial exclusion must NOT collapse
-        system.assertThat("Shape & ~Circle").notSatisfies("bottom");
-        system.assertThat("Polygon & ~Triangle").notSatisfies("bottom");
+        system.assertThat("Shape & ~Circle").isNotBottom();
+        system.assertThat("Polygon & ~Triangle").isNotBottom();
     }
 
     @Test
     public void testAbstractNumericHierarchyVsConcreteJsonNumber() {
         // In JsonTypeSystem, Number is concrete (open), so Number & ~Int & ~Float stays inhabited
         TestTypeSystem json = TestTypeSystem.of(JsonTypeSystem.INSTANCE);
-        json.assertThat("Number & ~Int & ~Float").notSatisfies("bottom");
+        json.assertThat("Number & ~Int & ~Float").isNotBottom();
 
         // When a host language explicitly marks a numeric parent abstract, it exhausts cleanly
         TestTypeSystem sealedNum = new TestTypeSystemBuilder()
@@ -70,7 +73,7 @@ public class BoundedUniverseExhaustionTest {
         sealedNum.assertThat("Num & ~Int & ~Float").isBottom();
         sealedNum.assertThat("Num & ~Float").isBottom();
         sealedNum.assertThat("Num").satisfies("Int | Float");
-        sealedNum.assertThat("Num & ~Int").notSatisfies("bottom");
+        sealedNum.assertThat("Num & ~Int").isNotBottom();
     }
 
     @Test
@@ -81,26 +84,26 @@ public class BoundedUniverseExhaustionTest {
         system.assertThat("Bool & true & false").isBottom();
         system.assertThat("Bool & ~true & ~false").isBottom();
         system.assertThat("Bool & neq true & neq false").isBottom();
-        system.assertThat("Bool").isEquivalentTo("true | false");
+        system.assertThat("Bool").equivalentTo("true | false");
 
         // Single-survivor narrowing
         system.assertThat("Bool & ~true")
                 .printsLike("Bool & false")
-                .isEquivalentTo("false");
+                .equivalentTo("false");
         system.assertThat("Bool & ~false")
                 .printsLike("Bool & true")
-                .isEquivalentTo("true");
+                .equivalentTo("true");
 
         // Bare neq true without Bool must NOT rewrite to eq false, and String & ~true stays String
         system.assertThat("neq true").printsLike("neq true");
-        system.assertThat("String & ~true").isEquivalentTo("String");
+        system.assertThat("String & ~true").equivalentTo("String");
 
         // Subtypes of Bool inherit the boolean closed domain
         TestTypeSystem sub = new TestTypeSystemBuilder(JsonTypeSystem.INSTANCE)
                 .atom("Flag").satisfies("Bool")
                 .build();
         sub.assertThat("Flag & ~true & ~false").isBottom();
-        sub.assertThat("Flag & ~true").isEquivalentTo("Flag & false");
+        sub.assertThat("Flag & ~true").equivalentTo("Flag & false");
     }
 
     @Test
@@ -138,7 +141,7 @@ public class BoundedUniverseExhaustionTest {
                         "Planets & ~'MERCURY' & ~'VENUS' & ~'EARTH' & ~'MARS' & ~'JUPITER'"
                                 + " & ~'SATURN' & ~'URANUS' & ~'NEPTUNE'")
                 .printsLike("'PLUTO' & Planets")
-                .isEquivalentTo("Planets & 'PLUTO'");
+                .equivalentTo("Planets & 'PLUTO'");
 
         // Constraint interaction on enum symbols
         system.assertThat("Planets & matches /^Z/").isBottom();
@@ -163,7 +166,7 @@ public class BoundedUniverseExhaustionTest {
         system.assertThat("Status & ~\"active\" & ~\"inactive\"").isBottom();
         system.assertThat("Status & ~\"active\"")
                 .printsLike("\"inactive\" & Status")
-                .isEquivalentTo("Status & \"inactive\"");
+                .equivalentTo("Status & \"inactive\"");
         system.assertThat("Status & matches /^z/").isBottom();
     }
 
@@ -186,7 +189,7 @@ public class BoundedUniverseExhaustionTest {
                 .build();
 
         // Bidirectional equivalence with literal union
-        system.assertThat("MyEnum").isEquivalentTo("\"a\" | \"b\"");
+        system.assertThat("MyEnum").equivalentTo("\"a\" | \"b\"");
         system.assertThat("\"a\"").satisfies("MyEnum");
         system.assertThat("\"b\"").satisfies("MyEnum");
         system.assertThat("\"c\"").notSatisfies("MyEnum");
@@ -194,7 +197,7 @@ public class BoundedUniverseExhaustionTest {
         // Exhaustion & narrowing
         system.assertThat("MyEnum & ~\"a\" & ~\"b\"").isBottom();
         system.assertThat("MyEnum & \"c\"").isBottom();
-        system.assertThat("MyEnum & ~\"a\"").isEquivalentTo("\"b\"");
+        system.assertThat("MyEnum & ~\"a\"").equivalentTo("\"b\"");
 
         // "a" | "b" must NOT repr to MyEnum or AliasEnum
         assertEquals("MyEnum", system.expression("MyEnum").repr());
@@ -203,11 +206,11 @@ public class BoundedUniverseExhaustionTest {
         assertFalse(unionRepr.contains("AliasEnum"), "Literal union must not repr as AliasEnum, got: " + unionRepr);
 
         // Intersecting two unbranded string enums
-        system.assertThat("MyEnum & EnumBC").isEquivalentTo("\"b\"");
+        system.assertThat("MyEnum & EnumBC").equivalentTo("\"b\"");
         system.assertThat("MyEnum & EnumCD").isBottom();
 
         // Alias-based string enum continues to exhaust via DNF
         system.assertThat("AliasEnum & ~\"a\" & ~\"b\"").isBottom();
-        system.assertThat("AliasEnum").isEquivalentTo("\"a\" | \"b\"");
+        system.assertThat("AliasEnum").equivalentTo("\"a\" | \"b\"");
     }
 }

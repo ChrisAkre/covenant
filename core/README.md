@@ -32,8 +32,8 @@ constructed expressions.
 ## Quick Start
 
 ```java
-import dev.akre.covenant.types.TestTypeSystemBuilder;
-import dev.akre.covenant.types.TestTypeSystem;
+import dev.akre.covenant.test.TestTypeSystemBuilder;
+import dev.akre.covenant.test.TestTypeSystem;
 
 // Build the type system
 TestTypeSystem system = new TestTypeSystemBuilder()
@@ -53,8 +53,8 @@ A complete type system built for JSON is already provided:
 ```java
 import dev.akre.covenant.api.TypeSystem;
 import dev.akre.covenant.types.JsonTypeSystem;
-import dev.akre.covenant.types.TestTypeSystem;
-import dev.akre.covenant.types.TestTypeSystemBuilder;
+import dev.akre.covenant.test.TestTypeSystem;
+import dev.akre.covenant.test.TestTypeSystemBuilder;
 
 TypeSystem json = JsonTypeSystem.INSTANCE;
 

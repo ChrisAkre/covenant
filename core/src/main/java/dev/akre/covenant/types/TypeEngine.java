@@ -128,12 +128,12 @@ public interface TypeEngine extends TypeSystem {
         return NormalizerUtils.greatestLowerBounds(this, self, other);
     }
 
-    default boolean satisfies(TypeDef self, TypeDef other) {
+    default boolean isSubtypeOf(TypeDef self, TypeDef other) {
         return intersect(self, negateDef(other)).equals(bottomDef());
     }
 
     default boolean isAssignableDef(TypeDef self, TypeDef other) {
-        return !bottomDef().equals(self) && satisfies(self, other);
+        return !bottomDef().equals(self) && isSubtypeOf(self, other);
     }
 
     default TypeDef union(TypeDef first, TypeDef... rest) {

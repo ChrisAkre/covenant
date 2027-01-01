@@ -1,5 +1,7 @@
 package dev.akre.covenant.types;
 
+import dev.akre.covenant.test.TestTypeSystem;
+
 import static org.junit.jupiter.api.Assertions.*;
 
 import dev.akre.covenant.api.Type;
@@ -39,27 +41,27 @@ public class TypeUtilitiesTest {
 
         // Fixed + Fixed
         SYSTEM.assertThat(TypeUtilities.concatGenericTypes(arrayInt, arrayString))
-                .isEquivalentTo("Array<Int, String>");
+                .equivalentTo("Array<Int, String>");
 
         // Empty + Fixed
         SYSTEM.assertThat(TypeUtilities.concatGenericTypes(arrayEmpty, arrayInt))
-                .isEquivalentTo("Array<Int>");
+                .equivalentTo("Array<Int>");
         SYSTEM.assertThat(TypeUtilities.concatGenericTypes(arrayInt, arrayEmpty))
-                .isEquivalentTo("Array<Int>");
+                .equivalentTo("Array<Int>");
 
         // Left Variadic + Fixed
         // Array<Int...> + Array<Bool> -> Array<(Int | Bool)...>
         SYSTEM.assertThat(TypeUtilities.concatGenericTypes(arrayIntVariadic, arrayBool))
-                .isEquivalentTo("Array<(Int | Bool)...>");
+                .equivalentTo("Array<(Int | Bool)...>");
 
         // Fixed + Variadic
         // Array<Int> + Array<Int...> -> Array<Int, Int...>
         SYSTEM.assertThat(TypeUtilities.concatGenericTypes(arrayInt, arrayIntVariadic))
-                .isEquivalentTo("Array<Int, Int...>");
+                .equivalentTo("Array<Int, Int...>");
 
         // Variadic + Variadic
         SYSTEM.assertThat(TypeUtilities.concatGenericTypes(arrayIntVariadic, SYSTEM.expression("Array<String...>")))
-                .isEquivalentTo("Array<(Int | String)...>");
+                .equivalentTo("Array<(Int | String)...>");
     }
 
     @Test
@@ -72,30 +74,30 @@ public class TypeUtilitiesTest {
 
         // Simple concat
         SYSTEM.assertThat(TypeUtilities.concatGenericTypes(objA, objB))
-                .isEquivalentTo("Object<a: Int, b: String>");
+                .equivalentTo("Object<a: Int, b: String>");
 
         // Overlapping properties (Right overrides Left)
         SYSTEM.assertThat(TypeUtilities.concatGenericTypes(objA, objANew))
-                .isEquivalentTo("Object<a: Float>");
+                .equivalentTo("Object<a: Float>");
 
         // Optional property on left, required on right -> required (from right)
         SYSTEM.assertThat(TypeUtilities.concatGenericTypes(objAOpt, objA))
-                .isEquivalentTo("Object<a: Int>");
+                .equivalentTo("Object<a: Int>");
 
         // Required property on left, optional on right -> union type and keeps left optionality
         SYSTEM.assertThat(TypeUtilities.concatGenericTypes(objA, objAOpt))
-                .isEquivalentTo("Object<a: Int>");
+                .equivalentTo("Object<a: Int>");
 
         // Open objects
         SYSTEM.assertThat(TypeUtilities.concatGenericTypes(objA, objOpen))
-                .isEquivalentTo("Object<...>");
+                .equivalentTo("Object<...>");
 
         SYSTEM.assertThat(TypeUtilities.concatGenericTypes(objOpen, objA))
-                .isEquivalentTo("Object<a: Int, ...>");
+                .equivalentTo("Object<a: Int, ...>");
 
         // Open object with open object (Any is Top)
         Type objOpenAny = SYSTEM.expression("Object<...>");
         SYSTEM.assertThat(TypeUtilities.concatGenericTypes(objOpenAny, objOpen))
-                .isEquivalentTo("Object<...>");
+                .equivalentTo("Object<...>");
     }
 }
