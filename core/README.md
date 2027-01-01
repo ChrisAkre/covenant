@@ -6,18 +6,6 @@ pipeline, and publishes fluent test fixtures (`typesystem-test-fixtures`).
 
 For consumer-facing Maven coordinates, quick start, and `JsonTypeSystem` usage, see [`api/README.md`](../api/README.md).
 
-## Runtime Dependency
-
-Include `typesystem-core` on the runtime classpath (it depends on `typesystem-api` transitively):
-
-```xml
-<dependency>
-    <groupId>dev.akre.covenant</groupId>
-    <artifactId>typesystem-core</artifactId>
-    <version>0.1.18-SNAPSHOT</version>
-</dependency>
-```
-
 ## Architecture & Internals
 
 ### SPI Wiring & Engine Boundary

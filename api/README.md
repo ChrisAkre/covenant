@@ -33,13 +33,15 @@ If you only need the interfaces in a library module, depend on `typesystem-api`:
 </dependency>
 ```
 
-At runtime, include an implementation such as `typesystem-core` (which brings in `typesystem-api` transitively):
+At runtime, include an implementation such as `typesystem-core` with `runtime` scope so your code stays decoupled from
+internal `dev.akre.covenant.types.*` classes:
 
 ```xml
 <dependency>
     <groupId>dev.akre.covenant</groupId>
     <artifactId>typesystem-core</artifactId>
     <version>0.1.18-SNAPSHOT</version>
+    <scope>runtime</scope>
 </dependency>
 ```
 
