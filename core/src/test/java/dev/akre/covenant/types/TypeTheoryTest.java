@@ -5,8 +5,8 @@ import dev.akre.covenant.test.TestTypeSystem;
 import dev.akre.covenant.test.TestTypeSystemBuilder;
 import org.junit.jupiter.api.Test;
 
-/// Halo specification test connecting formal type theory (Boolean lattices, subtyping,
-/// set-theoretic negation, and variance) to Covenant's type engine.
+/// Primary specification test connecting formal type theory (Boolean lattices, 
+/// subtyping, set-theoretic negation, and variance) to Covenant's type engine.
 ///
 /// ## How Covenant maps to type theory
 ///
