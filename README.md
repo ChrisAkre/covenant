@@ -27,7 +27,7 @@ continue reading.
 
 **A Pure, Stateless Type Engine for Expression-Oriented Languages**
 
-Covenant is practical type system based on designed to act as the mathematical core for expression-oriented host
+Covenant is a practical type system designed to act as the mathematical core for expression-oriented host
 languages. Built entirely on set theory and boolean algebra, it evaluates types as strict constraints on values and
 shapes, bypassing the runtime baggage of object-oriented hierarchies and nominal subtyping limitations.
 
@@ -44,7 +44,8 @@ narrowing—without requiring special-case syntax.
 * **Zero Internal Annotations:** Whole-expression type checking depends exclusively on the inputs. No additional
   annotations are required within expressions or lambdas.
 * **Tabula Rasa:** The engine boots with only two concepts: $\top$ (Top) and $\bot$ (Bottom). Every atom, literal, and
-  structural template must be explicitly defined by the host language via the Builder API.
+  structural template must be explicitly defined by the host language via the Builder API (a prebuilt `JsonTypeSystem`
+  is included as a ready-made starting point).
 * **Stateless & Unidirectional:** Types are immutable structural nodes. The unifier handles covariance, contravariance,
   and generic substitution through strict positional extraction without ever mutating the underlying type graph.
 
@@ -56,8 +57,8 @@ writing application logic).
 ### 1. The Builder (Defining the Axioms)
 
 Language creators use Covenant's fluent Builder API to populate the root environment. This defines the standard library
-and fundamental truths of the host language, including nominal atoms (e.g., `String`, `Int`), structural templates (
-e.g., `Result<T, E>`), and built-in function overloads.
+and fundamental truths of the host language, including nominal atoms (e.g., `String`, `Int`), structural templates
+(e.g., `Result<T, E>`), and built-in function overloads.
 
 ### 2. The Evaluator (Writing the Proofs)
 
@@ -67,14 +68,15 @@ graph satisfies the required inputs.
 
 ## Type System Semantics
 
-Covenant relies on a small collection of orthogonal primitives that reduce into Canonical Disjunctive Normal Form (
-CDNF).
+Covenant relies on a small collection of orthogonal primitives that reduce into Canonical Disjunctive Normal Form
+(CDNF).
 
 ### 1. Value Typing (Literals & Constraints)
 
 Narrows types to exact physical states or bounds.
 
-* Supports literals (`"Bob"`, `true`, `5`) and relational limits (`gt 0`, `lte 100`).
+* Supports literals (`"Bob"`, `true`, `5`), relational limits (`gt 0`, `lte 100`), regex constraints (`matches`), and
+  length constraints (`minlength`, `maxlength`, `length`).
 
 ### 2. Nominal Typing (Atoms & Symbols)
 
@@ -89,7 +91,7 @@ Evaluates explicitly declared identity.
 
 Evaluates physical layout and subsumption rather than declared names.
 
-* Supports positional variadic tuples and both open and closed property maps. The can be used to model structs, arrays,
+* Supports positional variadic tuples and both open and closed property maps. They can be used to model structs, arrays,
   objects, lists, etc.
 
 ### 4. Algebraic Composition
@@ -100,3 +102,24 @@ The foundation of Covenant's reasoning.
 * **Unions (`|`):** Expands constraints. Automatically distributed across function applications.
 * **Negation (`~`):** The complement of a set. Crucial for Flow-Sensitive Typing, allowing the host language to
   perfectly narrow types after conditional branches (e.g., `(String | Int) & ~String` simplifies statically to `Int`).
+
+## Repository Layout
+
+* `api/` — `typesystem-api`: the public `TypeSystem`, `Type`, `TypeSystemBuilder`, and `TypeSystems` SPI interfaces.
+* `core/` — `typesystem-core`: the `ServiceLoader`-backed engine implementation, plus `typesystem-test-fixtures` for
+  fluent test assertions.
+* `javascript-example/` — an example JavaScript expression typechecker built on Covenant.
+* `jsonpath-example/` — an RFC 9535 JSONPath typechecker and compliance test suite harness.
+* `jolt-example/` — an example Jolt transform typechecker and integration test suite.
+
+## Documentation
+
+* [api/README.md](api/README.md) — public SPI overview, Maven coordinates, quick start, and `JsonTypeSystem` usage.
+* [core/README.md](core/README.md) — engine internals, architecture, and `typesystem-test-fixtures` examples.
+* [TYPE_SYSTEM.md](TYPE_SYSTEM.md) — detailed type system specification and semantics.
+* [ABSTRACT.md](ABSTRACT.md) — high-level abstract and motivation.
+* [javascript-example/README.md](javascript-example/README.md) — walkthrough of the JavaScript typechecker example.
+
+## License
+
+Licensed under the [Apache License, Version 2.0](LICENSE).
