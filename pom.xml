@@ -120,11 +120,12 @@
                             <include>javascript-example/pom.xml</include>
                             <include>jolt-example/pom.xml</include>
                             <include>jsonpath-example/pom.xml</include>
+                            <include>api/README.md</include>
                             <include>core/README.md</include>
                         </includes>
                         <replacements>
                             <replacement>
-                                <token><![CDATA[(<artifactId>typesystem-(?:api|core)</artifactId>\s*<version>).*?(</version>)]]></token>
+                                <token><![CDATA[(<artifactId>typesystem-(?:api|core|test-fixtures)</artifactId>\s*<version>).*?(</version>)]]></token>
                                 <value><![CDATA[$1${project.version}$2]]></value>
                             </replacement>
                         </replacements>
@@ -156,7 +157,7 @@
                             <configuration>
                                 <arguments>
                                     <argument>-c</argument>
-                                    <argument><![CDATA[git add javascript-example/ jolt-example/ jsonpath-example/ core/README.md *.md && git commit -m "[skip ci] update documentation and examples" javascript-example/ jolt-example/ jsonpath-example/ core/README.md *.md || true]]></argument>
+                                    <argument><![CDATA[git add javascript-example/ jolt-example/ jsonpath-example/ api/README.md core/README.md *.md && git commit -m "[skip ci] update documentation and examples" javascript-example/ jolt-example/ jsonpath-example/ api/README.md core/README.md *.md || true]]></argument>
                                 </arguments>
                             </configuration>
                         </execution>
