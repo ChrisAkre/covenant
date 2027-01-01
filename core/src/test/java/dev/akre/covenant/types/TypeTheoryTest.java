@@ -57,7 +57,9 @@ public class TypeTheoryTest {
         system.assertThat("bottom").isSubtypeOf("A");
         system.assertThat("bottom").isSubtypeOf("bottom");
         system.assertThat("bottom").isBottom();
-        system.assertThat("A").notSatisfies("top & bottom"); // sanity via inhabited assertion
+        org.junit.jupiter.api.Assertions.assertFalse(
+                system.isSubtypeOf(system.parseDef("A"), system.bottomDef()),
+                "Inhabited atom A must not be a subtype of bottom");
         system.assertThat("top").isSupertypeOf("bottom");
 
         // Unions (Least Upper Bound / join)
