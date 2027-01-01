@@ -54,9 +54,7 @@ public class TypeTheoryTest {
         system.assertThat("bottom").isSubtypeOf("A");
         system.assertThat("bottom").isSubtypeOf("bottom");
         system.assertThat("bottom").isBottom();
-        org.junit.jupiter.api.Assertions.assertFalse(
-                system.isSubtypeOf(system.parseDef("A"), system.bottomDef()),
-                "Inhabited atom A must not be a subtype of bottom");
+        system.assertThat("A").isNotSubtypeOf("bottom");
         system.assertThat("top").isSupertypeOf("bottom");
 
         // Unions (Least Upper Bound / join)
@@ -71,9 +69,7 @@ public class TypeTheoryTest {
         // Intersections (Greatest Lower Bound / meet)
         system.assertThat("A & B").isSubtypeOf("A");
         system.assertThat("A & B").isSubtypeOf("B");
-        org.junit.jupiter.api.Assertions.assertFalse(
-                system.isSubtypeOf(system.parseDef("A"), system.parseDef("A & B")),
-                "A must not be a subtype of A & B");
+        system.assertThat("A").isNotSubtypeOf("A & B");
         system.assertThat("A & A").isEquivalentTo("A");
         system.assertThat("A & B").isSubtypeOf("B & A");
         system.assertThat("A & top").isEquivalentTo("A");

@@ -259,6 +259,26 @@ public class TestTypeSystem implements TypeEngine {
             return this;
         }
 
+        /// Pure lattice-order negation check (`!(subject <= otherExpression)`). Allows `bottom` on either side.
+        public TypeAssertion isNotSubtypeOf(String otherExpression) {
+            TypeDef other = parseDef(otherExpression);
+            if (TestTypeSystem.this.isSubtypeOf(subject, other)) {
+                throw new AssertionError(String.format("Expected [%s] NOT to be a subtype of [%s], but it was.",
+                        subject.repr(), other.repr()));
+            }
+            return this;
+        }
+
+        /// Pure lattice-order negation check (`!(otherExpression <= subject)`). Allows `bottom` on either side.
+        public TypeAssertion isNotSupertypeOf(String otherExpression) {
+            TypeDef other = parseDef(otherExpression);
+            if (TestTypeSystem.this.isSubtypeOf(other, subject)) {
+                throw new AssertionError(String.format("Expected [%s] NOT to be a supertype of [%s], but it was.",
+                        subject.repr(), other.repr()));
+            }
+            return this;
+        }
+
         public TypeAssertion isBottom() {
             if (!bottomDef().equals(subject)) {
                 throw new AssertionError(String.format("Expected [%s] to be bottom, but it was not.", subject.repr()));

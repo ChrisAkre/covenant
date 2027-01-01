@@ -50,6 +50,14 @@ public final class TypeAssertions {
         return a -> a.isSupertypeOf(expected);
     }
 
+    public static Consumer<TypeAssertion> isNotSubtypeOf(String expected) {
+        return a -> a.isNotSubtypeOf(expected);
+    }
+
+    public static Consumer<TypeAssertion> isNotSupertypeOf(String expected) {
+        return a -> a.isNotSupertypeOf(expected);
+    }
+
     public static Consumer<TypeAssertion> isBottom() {
         return TypeAssertion::isBottom;
     }
