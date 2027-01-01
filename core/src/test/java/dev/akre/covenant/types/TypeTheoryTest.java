@@ -5,30 +5,27 @@ import dev.akre.covenant.test.TestTypeSystem;
 import dev.akre.covenant.test.TestTypeSystemBuilder;
 import org.junit.jupiter.api.Test;
 
-/**
- * Halo specification test connecting formal type theory (Boolean lattices, subtyping,
- * set-theoretic negation, and variance) to Covenant's type engine.
- *
- * <h2>How Covenant maps to type theory</h2>
- * <ul>
- *   <li><b>Types as sets:</b> Every type denotes a set of runtime values. {@code top} is the
- *       universal set; {@code bottom} is the empty set (contradiction / uninhabited type).</li>
- *   <li><b>Subtyping ({@code <=}):</b> {@code A <= B} holds iff every value in {@code A} is
- *       also in {@code B}, equivalently {@code A & ~B == bottom}. In tests, use
- *       {@code isSubtypeOf} / {@code isSupertypeOf} for pure lattice laws where {@code bottom}
- *       is expected, and {@code satisfies} / {@code equivalentTo} for inhabited types.</li>
- *   <li><b>Boolean algebra:</b> Unions ({@code |}) are least upper bounds (join), intersections
- *       ({@code &}) are greatest lower bounds (meet), and negation ({@code ~}) is set complement.
- *       Together they satisfy distributivity, involution, and De Morgan's laws.</li>
- *   <li><b>Closed nominal universe:</b> Concrete nominal atoms are mutually disjoint by default
- *       ({@code String & Int == bottom}), and the complement of an abstract nominal atom
- *       distributes over its descendants ({@code ~Shape == ~Circle & ~Square}).</li>
- *   <li><b>Multiple inheritance:</b> When an atom satisfies multiple parents, the meet
- *       {@code A & B} resolves to the union of their greatest lower bounds.</li>
- *   <li><b>Function variance:</b> Arrows {@code (P) -> R} are contravariant in parameters
- *       ({@code P}) and covariant in return types ({@code R}).</li>
- * </ul>
- */
+/// Halo specification test connecting formal type theory (Boolean lattices, subtyping,
+/// set-theoretic negation, and variance) to Covenant's type engine.
+///
+/// ## How Covenant maps to type theory
+///
+/// - **Types as sets:** Every type denotes a set of runtime values. `top` is the
+///   universal set; `bottom` is the empty set (contradiction / uninhabited type).
+/// - **Subtyping (`<=`):** `A <= B` holds iff every value in `A` is
+///   also in `B`, equivalently `A & ~B == bottom`. In tests, use
+///   `isSubtypeOf` / `isSupertypeOf` for pure lattice laws where `bottom`
+///   is expected, and `satisfies` / `isEquivalentTo` for inhabited types.
+/// - **Boolean algebra:** Unions (`|`) are least upper bounds (join), intersections
+///   (`&`) are greatest lower bounds (meet), and negation (`~`) is set complement.
+///   Together they satisfy distributivity, involution, and De Morgan's laws.
+/// - **Closed nominal universe:** Concrete nominal atoms are mutually disjoint by default
+///   (`String & Int == bottom`), and the complement of an abstract nominal atom
+///   distributes over its descendants (`~Shape == ~Circle & ~Square`).
+/// - **Multiple inheritance:** When an atom satisfies multiple parents, the meet
+///   `A & B` resolves to the union of their greatest lower bounds.
+/// - **Function variance:** Arrows `(P) -> R` are contravariant in parameters
+///   (`P`) and covariant in return types (`R`).
 public class TypeTheoryTest {
 
     // =========================================================================
@@ -66,10 +63,10 @@ public class TypeTheoryTest {
         system.assertThat("A").satisfies("A | B");
         system.assertThat("B").satisfies("A | B");
         system.assertThat("A | B").notSatisfies("A");
-        system.assertThat("A | A").equivalentTo("A");
-        system.assertThat("A | B").equivalentTo("B | A");
-        system.assertThat("A | bottom").equivalentTo("A");
-        system.assertThat("A | top").equivalentTo("top");
+        system.assertThat("A | A").isEquivalentTo("A");
+        system.assertThat("A | B").isEquivalentTo("B | A");
+        system.assertThat("A | bottom").isEquivalentTo("A");
+        system.assertThat("A | top").isEquivalentTo("top");
 
         // Intersections (Greatest Lower Bound / meet)
         system.assertThat("A & B").isSubtypeOf("A");
@@ -77,20 +74,20 @@ public class TypeTheoryTest {
         org.junit.jupiter.api.Assertions.assertFalse(
                 system.isSubtypeOf(system.parseDef("A"), system.parseDef("A & B")),
                 "A must not be a subtype of A & B");
-        system.assertThat("A & A").equivalentTo("A");
+        system.assertThat("A & A").isEquivalentTo("A");
         system.assertThat("A & B").isSubtypeOf("B & A");
-        system.assertThat("A & top").equivalentTo("A");
+        system.assertThat("A & top").isEquivalentTo("A");
         system.assertThat("A & bottom").isBottom();
 
         // Distributivity
         system.assertThat("A & (B | C)").isSubtypeOf("(A & B) | (A & C)");
         system.assertThat("(A & B) | (A & C)").isSubtypeOf("A & (B | C)");
-        system.assertThat("A | (B & C)").equivalentTo("(A | B) & (A | C)");
+        system.assertThat("A | (B & C)").isEquivalentTo("(A | B) & (A | C)");
 
         // Negation & complements
-        system.assertThat("~(~A)").equivalentTo("A");
+        system.assertThat("~(~A)").isEquivalentTo("A");
         system.assertThat("~top").isBottom();
-        system.assertThat("~bottom").equivalentTo("top");
+        system.assertThat("~bottom").isEquivalentTo("top");
         system.assertThat("A & ~A").isBottom();
         system.assertThat("top").satisfies("A | ~A");
 
@@ -99,8 +96,8 @@ public class TypeTheoryTest {
         system.assertThat("~A").notSatisfies("~(A | B)");
 
         // De Morgan's laws
-        system.assertThat("~(A | B)").equivalentTo("~A & ~B");
-        system.assertThat("~(A & B)").equivalentTo("~A | ~B");
+        system.assertThat("~(A | B)").isEquivalentTo("~A & ~B");
+        system.assertThat("~(A & B)").isEquivalentTo("~A | ~B");
     }
 
     @Test
@@ -135,7 +132,7 @@ public class TypeTheoryTest {
         system.assertThat("Null & ~Null").isBottom();
         system.assertThat("String & ~Null")
                 .printsLike("String")
-                .equivalentTo("String");
+                .isEquivalentTo("String");
     }
 
     // =========================================================================
@@ -193,7 +190,7 @@ public class TypeTheoryTest {
         Type t2 = system.expression("String");
         Type nullType = system.find("Null").orElseThrow();
         Type result = t1.intersect(nullType.negate()).union(t2);
-        system.assertThat(result).equivalentTo("String");
+        system.assertThat(result).isEquivalentTo("String");
     }
 
     // =========================================================================
@@ -235,7 +232,7 @@ public class TypeTheoryTest {
                 .build();
 
         // If Shape is abstract, ~Shape == ~(Circle | Square) == ~Circle & ~Square (both equal Label)
-        shallow.assertThat("~Shape").equivalentTo("~Circle & ~Square");
+        shallow.assertThat("~Shape").isEquivalentTo("~Circle & ~Square");
 
         // When Circle and Square exhaust the entire universe, ~Shape collapses to bottom
         TestTypeSystem exhausted = new TestTypeSystemBuilder()
@@ -258,8 +255,8 @@ public class TypeTheoryTest {
                 .atom("Label")
                 .build();
 
-        deep.assertThat("~Polygon").equivalentTo("~Triangle & ~Square");
-        deep.assertThat("~Shape").equivalentTo("~Triangle & ~Square & ~Circle");
+        deep.assertThat("~Polygon").isEquivalentTo("~Triangle & ~Square");
+        deep.assertThat("~Shape").isEquivalentTo("~Triangle & ~Square & ~Circle");
     }
 
     // =========================================================================
@@ -280,9 +277,9 @@ public class TypeTheoryTest {
                 .build();
 
         // Direct, cross-branch, and indirect multiple inheritance
-        system.assertThat("A & B").equivalentTo("C");
-        system.assertThat("C & D").equivalentTo("E");
-        system.assertThat("A & D").equivalentTo("E");
+        system.assertThat("A & B").isEquivalentTo("C");
+        system.assertThat("C & D").isEquivalentTo("E");
+        system.assertThat("A & D").isEquivalentTo("E");
 
         // Disjoint branches sharing an ancestor collapse to bottom
         system.assertThat("C & F").isBottom();
@@ -297,7 +294,7 @@ public class TypeTheoryTest {
                 .atom("D").satisfies("A", "B")
                 .build();
 
-        diamond.assertThat("A & B").equivalentTo("C | D");
+        diamond.assertThat("A & B").isEquivalentTo("C | D");
     }
 
     // =========================================================================

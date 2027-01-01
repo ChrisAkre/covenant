@@ -27,19 +27,17 @@ import java.util.function.Consumer;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
-/**
- * An implementation of {@link TypeEngine} designed for testing, providing fluent AssertJ-style assertions.
- *
- * <p>Assertion methods fall into two categories:
- * <ul>
- *   <li><b>Inhabited assertions</b> ({@code satisfies}, {@code notSatisfies}, {@code satisfiedBy},
- *       {@code notSatisfiedBy}, {@code equivalentTo}, {@code notEquivalentTo}, {@code evaluatesTo})
- *       guard both sides against {@code bottom} to prevent vacuous false-positive passes.</li>
- *   <li><b>Lattice-order assertions</b> ({@code isSubtypeOf}, {@code isSupertypeOf}) check the pure
- *       mathematical subtype relation where {@code bottom <= T} holds for all {@code T}.</li>
- * </ul>
- * Use {@code isBottom()} / {@code isNotBottom()} whenever {@code bottom} is the expected or forbidden result.
- */
+/// An implementation of [TypeEngine] designed for testing, providing fluent AssertJ-style assertions.
+///
+/// Assertion methods fall into two categories:
+///
+/// - **Inhabited assertions** (`satisfies`, `notSatisfies`, `satisfiedBy`,
+///   `notSatisfiedBy`, `isEquivalentTo`, `isNotEquivalentTo`, `evaluatesTo`)
+///   guard both sides against `bottom` to prevent vacuous false-positive passes.
+/// - **Lattice-order assertions** (`isSubtypeOf`, `isSupertypeOf`) check the pure
+///   mathematical subtype relation where `bottom <= T` holds for all `T`.
+///
+/// Use `isBottom()` / `isNotBottom()` whenever `bottom` is the expected or forbidden result.
 public class TestTypeSystem implements TypeEngine {
     public static final Tokenizer COVENANT_TOKENIZER = Tokenizer.ofRegex(
             Pattern.compile("""
@@ -157,10 +155,8 @@ public class TestTypeSystem implements TypeEngine {
             }
         }
 
-        /**
-         * Asserts that {@code subject} is inhabited and a subtype of {@code otherExpression}
-         * (also required to be inhabited).
-         */
+        /// Asserts that `subject` is inhabited and a subtype of `otherExpression`
+        /// (also required to be inhabited).
         public TypeAssertion satisfies(String otherExpression) {
             TypeDef other = parseDef(otherExpression);
             rejectBottom(subject, "subject", "satisfies");
@@ -172,10 +168,8 @@ public class TestTypeSystem implements TypeEngine {
             return this;
         }
 
-        /**
-         * Asserts that {@code subject} is inhabited and NOT a subtype of {@code otherExpression}
-         * (also required to be inhabited).
-         */
+        /// Asserts that `subject` is inhabited and NOT a subtype of `otherExpression`
+        /// (also required to be inhabited).
         public TypeAssertion notSatisfies(String otherExpression) {
             TypeDef other = parseDef(otherExpression);
             rejectBottom(subject, "subject", "notSatisfies");
@@ -187,10 +181,8 @@ public class TestTypeSystem implements TypeEngine {
             return this;
         }
 
-        /**
-         * Asserts that {@code otherExpression} is inhabited and a subtype of {@code subject}
-         * (also required to be inhabited).
-         */
+        /// Asserts that `otherExpression` is inhabited and a subtype of `subject`
+        /// (also required to be inhabited).
         public TypeAssertion satisfiedBy(String otherExpression) {
             TypeDef other = parseDef(otherExpression);
             rejectBottom(subject, "subject", "satisfiedBy");
@@ -202,10 +194,8 @@ public class TestTypeSystem implements TypeEngine {
             return this;
         }
 
-        /**
-         * Asserts that {@code otherExpression} is inhabited and NOT a subtype of {@code subject}
-         * (also required to be inhabited).
-         */
+        /// Asserts that `otherExpression` is inhabited and NOT a subtype of `subject`
+        /// (also required to be inhabited).
         public TypeAssertion notSatisfiedBy(String otherExpression) {
             TypeDef other = parseDef(otherExpression);
             rejectBottom(subject, "subject", "notSatisfiedBy");
@@ -217,13 +207,11 @@ public class TestTypeSystem implements TypeEngine {
             return this;
         }
 
-        /**
-         * Asserts mutual subtyping between two inhabited types. Rejects {@code bottom} on either side.
-         */
-        public TypeAssertion equivalentTo(String otherExpression) {
+        /// Asserts mutual subtyping between two inhabited types. Rejects `bottom` on either side.
+        public TypeAssertion isEquivalentTo(String otherExpression) {
             TypeDef other = parseDef(otherExpression);
-            rejectBottom(subject, "subject", "equivalentTo");
-            rejectBottom(other, "other", "equivalentTo");
+            rejectBottom(subject, "subject", "isEquivalentTo");
+            rejectBottom(other, "other", "isEquivalentTo");
             boolean eq = TestTypeSystem.this.isSubtypeOf(subject, other)
                     && TestTypeSystem.this.isSubtypeOf(other, subject);
             if (!eq) {
@@ -236,13 +224,11 @@ public class TestTypeSystem implements TypeEngine {
             return this;
         }
 
-        /**
-         * Asserts that two inhabited types are NOT mutually subtypes. Rejects {@code bottom} on either side.
-         */
-        public TypeAssertion notEquivalentTo(String otherExpression) {
+        /// Asserts that two inhabited types are NOT mutually subtypes. Rejects `bottom` on either side.
+        public TypeAssertion isNotEquivalentTo(String otherExpression) {
             TypeDef other = parseDef(otherExpression);
-            rejectBottom(subject, "subject", "notEquivalentTo");
-            rejectBottom(other, "other", "notEquivalentTo");
+            rejectBottom(subject, "subject", "isNotEquivalentTo");
+            rejectBottom(other, "other", "isNotEquivalentTo");
             boolean eq = TestTypeSystem.this.isSubtypeOf(subject, other)
                     && TestTypeSystem.this.isSubtypeOf(other, subject);
             if (eq) {
@@ -253,9 +239,7 @@ public class TestTypeSystem implements TypeEngine {
             return this;
         }
 
-        /**
-         * Pure lattice-order check ({@code subject <= otherExpression}). Allows {@code bottom} on either side.
-         */
+        /// Pure lattice-order check (`subject <= otherExpression`). Allows `bottom` on either side.
         public TypeAssertion isSubtypeOf(String otherExpression) {
             TypeDef other = parseDef(otherExpression);
             if (!TestTypeSystem.this.isSubtypeOf(subject, other)) {
@@ -265,9 +249,7 @@ public class TestTypeSystem implements TypeEngine {
             return this;
         }
 
-        /**
-         * Pure lattice-order check ({@code otherExpression <= subject}). Allows {@code bottom} on either side.
-         */
+        /// Pure lattice-order check (`otherExpression <= subject`). Allows `bottom` on either side.
         public TypeAssertion isSupertypeOf(String otherExpression) {
             TypeDef other = parseDef(otherExpression);
             if (!TestTypeSystem.this.isSubtypeOf(other, subject)) {
@@ -299,10 +281,8 @@ public class TestTypeSystem implements TypeEngine {
             return new TypeAssertion(TypeSystemUtils.termAt(TestTypeSystem.this, subject, String.valueOf(index)));
         }
 
-        /**
-         * Scoped term assertion: runs {@code assertions} against the term at {@code segment},
-         * then returns {@code this} (the parent assertion) so further sibling terms can be chained.
-         */
+        /// Scoped term assertion: runs `assertions` against the term at `segment`,
+        /// then returns `this` (the parent assertion) so further sibling terms can be chained.
         @SafeVarargs
         public final TypeAssertion term(String segment, Consumer<TypeAssertion>... assertions) {
             TypeAssertion nested = term(segment);
@@ -312,10 +292,8 @@ public class TestTypeSystem implements TypeEngine {
             return this;
         }
 
-        /**
-         * Scoped term assertion: runs {@code assertions} against the term at {@code index},
-         * then returns {@code this} (the parent assertion) so further sibling terms can be chained.
-         */
+        /// Scoped term assertion: runs `assertions` against the term at `index`,
+        /// then returns `this` (the parent assertion) so further sibling terms can be chained.
         @SafeVarargs
         public final TypeAssertion term(int index, Consumer<TypeAssertion>... assertions) {
             TypeAssertion nested = term(index);
@@ -338,7 +316,7 @@ public class TestTypeSystem implements TypeEngine {
         }
 
         public TypeAssertion evaluatesTo(String otherExpression) {
-            return equivalentTo(otherExpression);
+            return isEquivalentTo(otherExpression);
         }
 
         public TypeAssertion printsLike(String expected) {

@@ -16,32 +16,32 @@ public class ConstraintsTest {
 
     @Test
     public void testIntConstraints() {
-        SYSTEM.assertThat("gt 0").equivalentTo("gt 0");
-        SYSTEM.assertThat("gt 0 | gt 1").equivalentTo("gt 0");
-        SYSTEM.assertThat("gt 0 & gt 1").equivalentTo("gt 1");
-        SYSTEM.assertThat("gt 0 | eq 1").equivalentTo("gt 0");
+        SYSTEM.assertThat("gt 0").isEquivalentTo("gt 0");
+        SYSTEM.assertThat("gt 0 | gt 1").isEquivalentTo("gt 0");
+        SYSTEM.assertThat("gt 0 & gt 1").isEquivalentTo("gt 1");
+        SYSTEM.assertThat("gt 0 | eq 1").isEquivalentTo("gt 0");
         SYSTEM.assertThat("gt 0 | eq 1").notSatisfies("eq 1");
-        SYSTEM.assertThat("gt 0 & eq 1").equivalentTo("eq 1");
+        SYSTEM.assertThat("gt 0 & eq 1").isEquivalentTo("eq 1");
     }
 
     @Test
     public void testLiteralConstraints() {
-        SYSTEM.assertThat("1 & ( Int & ( gt 0 ) )").equivalentTo("Int & (eq 1)");
+        SYSTEM.assertThat("1 & ( Int & ( gt 0 ) )").isEquivalentTo("Int & (eq 1)");
     }
 
     @Test
     public void testFloatConstraints() {
-        SYSTEM.assertThat("gt 0.5").equivalentTo("gt 0.5");
-        SYSTEM.assertThat("gt 0.5 & lt 1.5").equivalentTo("gt 0.5 & lt 1.5");
-        SYSTEM.assertThat("1.0").equivalentTo("Float & eq 1.0");
-        SYSTEM.assertThat("1.0 & gt 0.5").equivalentTo("Float & eq 1.0");
+        SYSTEM.assertThat("gt 0.5").isEquivalentTo("gt 0.5");
+        SYSTEM.assertThat("gt 0.5 & lt 1.5").isEquivalentTo("gt 0.5 & lt 1.5");
+        SYSTEM.assertThat("1.0").isEquivalentTo("Float & eq 1.0");
+        SYSTEM.assertThat("1.0 & gt 0.5").isEquivalentTo("Float & eq 1.0");
     }
 
     @Test
     public void testMixedNumericConstraints() {
         // Int is a subtype of Float in JsonTypeSystem
-        SYSTEM.assertThat("Int & gt 0.5").equivalentTo("Int & gt 0.5");
-        SYSTEM.assertThat("1.0 & Int").equivalentTo("Int & eq 1.0");
+        SYSTEM.assertThat("Int & gt 0.5").isEquivalentTo("Int & gt 0.5");
+        SYSTEM.assertThat("1.0 & Int").isEquivalentTo("Int & eq 1.0");
         SYSTEM.assertThat("1.5 & Int").isBottom();
     }
 
@@ -53,20 +53,20 @@ public class ConstraintsTest {
         SYSTEM.assertThat("1.5 & Int").isBottom();
 
         // Integral floats remain valid when intersected with Int
-        SYSTEM.assertThat("1.0 & Int").equivalentTo("1");
-        SYSTEM.assertThat("Int & eq -2.0").equivalentTo("-2");
+        SYSTEM.assertThat("1.0 & Int").isEquivalentTo("1");
+        SYSTEM.assertThat("Int & eq -2.0").isEquivalentTo("-2");
 
         // Fractional inequality is always satisfied by Int
-        SYSTEM.assertThat("Int & neq 1.5").equivalentTo("Int");
+        SYSTEM.assertThat("Int & neq 1.5").isEquivalentTo("Int");
         SYSTEM.assertThat("Int").satisfies("neq 1.5");
 
         // Bound tightening on positive and negative ranges
-        SYSTEM.assertThat("Int & gt 0.5").equivalentTo("Int & gte 1");
-        SYSTEM.assertThat("Int & gt 0").equivalentTo("Int & gte 1");
+        SYSTEM.assertThat("Int & gt 0.5").isEquivalentTo("Int & gte 1");
+        SYSTEM.assertThat("Int & gt 0").isEquivalentTo("Int & gte 1");
         SYSTEM.assertThat("Int & gt 0").satisfies("gt 0.5");
-        SYSTEM.assertThat("Int & gte -0.5").equivalentTo("Int & gte 0");
-        SYSTEM.assertThat("Int & lte -0.5").equivalentTo("Int & lte -1");
-        SYSTEM.assertThat("Int & lt 1").equivalentTo("Int & lte 0");
+        SYSTEM.assertThat("Int & gte -0.5").isEquivalentTo("Int & gte 0");
+        SYSTEM.assertThat("Int & lte -0.5").isEquivalentTo("Int & lte -1");
+        SYSTEM.assertThat("Int & lt 1").isEquivalentTo("Int & lte 0");
 
         // Empty integer intervals collapse to bottom
         SYSTEM.assertThat("Int & gt 0 & lt 1").isBottom();
@@ -75,10 +75,10 @@ public class ConstraintsTest {
         SYSTEM.assertThat("Int & gte 0.2 & lte 0.8").isBottom();
 
         // Single-integer intervals collapse to exact equality
-        SYSTEM.assertThat("Int & gt 0 & lt 2").equivalentTo("1");
-        SYSTEM.assertThat("Int & gt 0.5 & lt 1.5").equivalentTo("1");
-        SYSTEM.assertThat("Int & gte -1.5 & lte -0.5").equivalentTo("-1");
-        SYSTEM.assertThat("Int & gte 1 & lte 2 & neq 1").equivalentTo("2");
+        SYSTEM.assertThat("Int & gt 0 & lt 2").isEquivalentTo("1");
+        SYSTEM.assertThat("Int & gt 0.5 & lt 1.5").isEquivalentTo("1");
+        SYSTEM.assertThat("Int & gte -1.5 & lte -0.5").isEquivalentTo("-1");
+        SYSTEM.assertThat("Int & gte 1 & lte 2 & neq 1").isEquivalentTo("2");
         SYSTEM.assertThat("Int & gte 1 & lte 2 & neq 1 & neq 2").isBottom();
 
         // Non-integral numeric types are unaffected
@@ -99,32 +99,32 @@ public class ConstraintsTest {
 
     @Test
     public void testStringConstraints() {
-        SYSTEM.assertThat("\"foo\"").equivalentTo("String & eq \"foo\"");
-        SYSTEM.assertThat("gt \"abc\"").equivalentTo("gt \"abc\"");
+        SYSTEM.assertThat("\"foo\"").isEquivalentTo("String & eq \"foo\"");
+        SYSTEM.assertThat("gt \"abc\"").isEquivalentTo("gt \"abc\"");
         SYSTEM.assertThat("\"abc\" & gt \"abc\"").isBottom();
-        SYSTEM.assertThat("\"def\" & gt \"abc\"").equivalentTo("String & eq \"def\"");
-        SYSTEM.assertThat("eq \"hello\"").equivalentTo("eq \"hello\"");
-        SYSTEM.assertThat("neq \"world\"").equivalentTo("neq \"world\"");
+        SYSTEM.assertThat("\"def\" & gt \"abc\"").isEquivalentTo("String & eq \"def\"");
+        SYSTEM.assertThat("eq \"hello\"").isEquivalentTo("eq \"hello\"");
+        SYSTEM.assertThat("neq \"world\"").isEquivalentTo("neq \"world\"");
         // Symbols are NOT StringConstraints
-        SYSTEM.assertThat("'foo'").equivalentTo("'foo'");
+        SYSTEM.assertThat("'foo'").isEquivalentTo("'foo'");
     }
 
     @Test
     public void testBooleanConstraints() {
-        SYSTEM.assertThat("true").equivalentTo("Bool & eq true");
-        SYSTEM.assertThat("false").equivalentTo("Bool & eq false");
+        SYSTEM.assertThat("true").isEquivalentTo("Bool & eq true");
+        SYSTEM.assertThat("false").isEquivalentTo("Bool & eq false");
         SYSTEM.assertThat("true & false").isBottom();
-        SYSTEM.assertThat("true & eq true").equivalentTo("Bool & eq true");
+        SYSTEM.assertThat("true & eq true").isEquivalentTo("Bool & eq true");
         SYSTEM.assertThat("true & neq true").isBottom();
-        SYSTEM.assertThat("neq false").equivalentTo("neq false");
-        SYSTEM.assertThat("neq true").equivalentTo("neq true");
+        SYSTEM.assertThat("neq false").isEquivalentTo("neq false");
+        SYSTEM.assertThat("neq true").isEquivalentTo("neq true");
     }
 
     @Test
     public void testRegexConstraints() {
-        SYSTEM.assertThat("matches \"^foo.*\"").equivalentTo("matches \"^foo.*\"");
-        SYSTEM.assertThat("nmatches \"^foo.*\"").equivalentTo("nmatches \"^foo.*\"");
-        SYSTEM.assertThat("matches /^b.*/").equivalentTo("matches /^b.*/");
+        SYSTEM.assertThat("matches \"^foo.*\"").isEquivalentTo("matches \"^foo.*\"");
+        SYSTEM.assertThat("nmatches \"^foo.*\"").isEquivalentTo("nmatches \"^foo.*\"");
+        SYSTEM.assertThat("matches /^b.*/").isEquivalentTo("matches /^b.*/");
 
         SYSTEM.assertThat("\"foobar\"").satisfies("matches \"^foo.*\"");
         SYSTEM.assertThat("\"barfoo\"").notSatisfies("matches \"^foo.*\"");
@@ -132,7 +132,7 @@ public class ConstraintsTest {
         SYSTEM.assertThat("\"foobar\"").notSatisfies("nmatches \"^foo.*\"");
         SYSTEM.assertThat("\"barfoo\"").satisfies("nmatches \"^foo.*\"");
 
-        SYSTEM.assertThat("\"foobar\" & matches \"^foo.*\"").equivalentTo("String & eq \"foobar\"");
+        SYSTEM.assertThat("\"foobar\" & matches \"^foo.*\"").isEquivalentTo("String & eq \"foobar\"");
         SYSTEM.assertThat("\"barfoo\" & matches \"^foo.*\"").isBottom();
 
         SYSTEM.assertThat("matches \"^foo.*\" & nmatches \"^foo.*\"").isBottom();
@@ -140,19 +140,19 @@ public class ConstraintsTest {
 
     @Test
     public void testLengthConstraintsAndMerging() {
-        SYSTEM.assertThat("minlength 5").equivalentTo("minlength 5");
-        SYSTEM.assertThat("maxlength 10").equivalentTo("maxlength 10");
-        SYSTEM.assertThat("length 7").equivalentTo("length 7");
-        SYSTEM.assertThat("minitems 3").equivalentTo("minitems 3");
-        SYSTEM.assertThat("maxitems 8").equivalentTo("maxitems 8");
+        SYSTEM.assertThat("minlength 5").isEquivalentTo("minlength 5");
+        SYSTEM.assertThat("maxlength 10").isEquivalentTo("maxlength 10");
+        SYSTEM.assertThat("length 7").isEquivalentTo("length 7");
+        SYSTEM.assertThat("minitems 3").isEquivalentTo("minitems 3");
+        SYSTEM.assertThat("maxitems 8").isEquivalentTo("maxitems 8");
 
         // Intersecting minlength and maxlength
-        SYSTEM.assertThat("minlength 2 & maxlength 4").equivalentTo("minlength 2 & maxlength 4");
-        SYSTEM.assertThat("minlength 5 & maxlength 10").equivalentTo("minlength 5 & maxlength 10");
+        SYSTEM.assertThat("minlength 2 & maxlength 4").isEquivalentTo("minlength 2 & maxlength 4");
+        SYSTEM.assertThat("minlength 5 & maxlength 10").isEquivalentTo("minlength 5 & maxlength 10");
 
         // Overlapping ranges
-        SYSTEM.assertThat("minlength 2 & minlength 5").equivalentTo("minlength 5");
-        SYSTEM.assertThat("maxlength 10 & maxlength 5").equivalentTo("maxlength 5");
+        SYSTEM.assertThat("minlength 2 & minlength 5").isEquivalentTo("minlength 5");
+        SYSTEM.assertThat("maxlength 10 & maxlength 5").isEquivalentTo("maxlength 5");
 
         // Disjoint ranges
         SYSTEM.assertThat("minlength 10 & maxlength 5").isBottom();

@@ -46,8 +46,8 @@ public class ArrayTypesTest {
                 .term(1, satisfies("Int?"));
 
         // Algebraic
-        SYSTEM.assertThat("Array<Int> | Array<String>").term(0, equivalentTo("Int | String"));
-        SYSTEM.assertThat("Array<Int> & Array<Float>").term(0, equivalentTo("Int"));
+        SYSTEM.assertThat("Array<Int> | Array<String>").term(0, isEquivalentTo("Int | String"));
+        SYSTEM.assertThat("Array<Int> & Array<Float>").term(0, isEquivalentTo("Int"));
     }
 
     @Test
@@ -76,55 +76,55 @@ public class ArrayTypesTest {
     public void testPositionalAlgebra() {
         // Fixed-length intersection
         SYSTEM.assertThat("Array<Number, String> & Array<Int, Any>")
-                .equivalentTo("Array<Int, String>");
+                .isEquivalentTo("Array<Int, String>");
         SYSTEM.assertThat("Array<Int, String> & Array<String, Int>").isBottom();
         SYSTEM.assertThat("Array<Int> & Array<Int, String>").isBottom();
 
         // Variadic intersection
-        SYSTEM.assertThat("Array<Int, Int> & Array<Number...>").equivalentTo("Array<Int, Int>");
-        SYSTEM.assertThat("Array<Number, Number> & Array<Int...>").equivalentTo("Array<Int, Int>");
+        SYSTEM.assertThat("Array<Int, Int> & Array<Number...>").isEquivalentTo("Array<Int, Int>");
+        SYSTEM.assertThat("Array<Number, Number> & Array<Int...>").isEquivalentTo("Array<Int, Int>");
         SYSTEM.assertThat("Array<Int, String> & Array<Int...>").isBottom();
         SYSTEM.assertThat("Array<Int, Number...> & Array<Number, Int...>")
-                .equivalentTo("Array<Int, Int...>");
+                .isEquivalentTo("Array<Int, Int...>");
 
         // Union
         SYSTEM.assertThat("Array<Int, String> | Array<Int, Bool>")
-                .equivalentTo("Array<Int, (String | Bool)>");
+                .isEquivalentTo("Array<Int, (String | Bool)>");
         SYSTEM.assertThat("Array<Int> | Array<Int, String>")
-                .equivalentTo("Array<Int> | Array<Int, String>");
+                .isEquivalentTo("Array<Int> | Array<Int, String>");
 
         // Tuple-like intersection with shared parents
         SYSTEM.assertThat("Array<Int, Float> & Array<Number, Number>")
-                .equivalentTo("Array<Int, Float>");
+                .isEquivalentTo("Array<Int, Float>");
     }
 
     @Test
     public void testArrayConcatenation() {
         // Fixed + Fixed
-        SYSTEM.assertThat("Array<Int>").concat("Array<String>").equivalentTo("Array<Int, String>");
+        SYSTEM.assertThat("Array<Int>").concat("Array<String>").isEquivalentTo("Array<Int, String>");
         SYSTEM.assertThat("Array<Int, Bool>")
                 .concat("Array<String, Float>")
-                .equivalentTo("Array<Int, Bool, String, Float>");
+                .isEquivalentTo("Array<Int, Bool, String, Float>");
 
         // Empty + Fixed
-        SYSTEM.assertThat("Array<>").concat("Array<Int>").equivalentTo("Array<Int>");
-        SYSTEM.assertThat("Array<Int>").concat("Array<>").equivalentTo("Array<Int>");
+        SYSTEM.assertThat("Array<>").concat("Array<Int>").isEquivalentTo("Array<Int>");
+        SYSTEM.assertThat("Array<Int>").concat("Array<>").isEquivalentTo("Array<Int>");
 
         // Left Variadic + Fixed
-        SYSTEM.assertThat("Array<Int...>").concat("Array<String>").equivalentTo("Array<(Int | String)...>");
+        SYSTEM.assertThat("Array<Int...>").concat("Array<String>").isEquivalentTo("Array<(Int | String)...>");
         SYSTEM.assertThat("Array<Int, String...>")
                 .concat("Array<Bool>")
-                .equivalentTo("Array<Int, (String | Bool)...>");
+                .isEquivalentTo("Array<Int, (String | Bool)...>");
 
         // Fixed + Right Variadic
-        SYSTEM.assertThat("Array<Int>").concat("Array<String...>").equivalentTo("Array<Int, String...>");
+        SYSTEM.assertThat("Array<Int>").concat("Array<String...>").isEquivalentTo("Array<Int, String...>");
 
         // Variadic + Variadic
-        SYSTEM.assertThat("Array<Int...>").concat("Array<String...>").equivalentTo("Array<(Int | String)...>");
+        SYSTEM.assertThat("Array<Int...>").concat("Array<String...>").isEquivalentTo("Array<(Int | String)...>");
 
         // Complex Absorption
         SYSTEM.assertThat("Array<Int, String...>")
                 .concat("Array<Bool, Float>")
-                .equivalentTo("Array<Int, (String | Bool | Float)...>");
+                .isEquivalentTo("Array<Int, (String | Bool | Float)...>");
     }
 }

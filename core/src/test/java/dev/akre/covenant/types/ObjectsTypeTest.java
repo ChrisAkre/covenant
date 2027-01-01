@@ -16,7 +16,7 @@ public class ObjectsTypeTest {
         SYSTEM.assertThat("Object").satisfies("Object");
         SYSTEM.assertThat("Object<id: String>").satisfies("Object");
         SYSTEM.assertThat("Object").notSatisfies("Object<id: String>");
-        SYSTEM.assertThat("Object<'id': String>").equivalentTo("Object<id: String>");
+        SYSTEM.assertThat("Object<'id': String>").isEquivalentTo("Object<id: String>");
 
         // An object requiring an impossible (bottom) property is itself bottom
         SYSTEM.assertThat("Object<'a': bottom>").isBottom();
@@ -50,16 +50,16 @@ public class ObjectsTypeTest {
 
         // Intersection (Property Combination)
         SYSTEM.assertThat("Object<foo: String, bar: Int, ...>")
-                .equivalentTo("Object<foo: String, ...> & Object<bar: Int, ...>");
+                .isEquivalentTo("Object<foo: String, ...> & Object<bar: Int, ...>");
 
         SYSTEM.assertThat("Object<foo: String>")
                 .intersect("Object<foo: String>")
-                .equivalentTo("Object<foo: String>");
+                .isEquivalentTo("Object<foo: String>");
 
         // Open object intersections merge required properties without collapsing to bottom
         SYSTEM.assertThat("Object<'a': Int, ...>")
                 .intersect("Object<'b': String, ...>")
-                .equivalentTo("Object<'a': Int, 'b': String, ...>");
+                .isEquivalentTo("Object<'a': Int, 'b': String, ...>");
 
         SYSTEM.assertThat("Object<foo: Object<a: String, ...>, ...>")
                 .intersect("Object<foo: Object<b: String, ...>, ...>")
@@ -96,7 +96,7 @@ public class ObjectsTypeTest {
         SYSTEM.assertThat("Object<user: Object<name: String>>:user:name").evaluatesTo("String");
 
         // Algebraic
-        SYSTEM.assertThat("Object<a: Int> | Object<a: String>").term("a", equivalentTo("Int | String"));
+        SYSTEM.assertThat("Object<a: Int> | Object<a: String>").term("a", isEquivalentTo("Int | String"));
         SYSTEM.assertThat("Object<a: Int> & Object<b: String, ...>").term("a").isBottom();
     }
 
@@ -114,7 +114,7 @@ public class ObjectsTypeTest {
                 .term("'2'", isBottom())
                 .term("'no exists'", isBottom());
 
-        system.assertThat("QuotedAlias").equivalentTo("'SomeQuotedName'");
+        system.assertThat("QuotedAlias").isEquivalentTo("'SomeQuotedName'");
     }
 
     @Test
@@ -123,7 +123,7 @@ public class ObjectsTypeTest {
         Type bObject = SYSTEM.expression("Object<b: String>");
         Type anyObject = SYSTEM.expression("Object<...>");
 
-        SYSTEM.assertThat(aObject).concat(bObject).equivalentTo("Object<a: Int, b: String>");
-        SYSTEM.assertThat(aObject).concat(anyObject).equivalentTo("Object<...>");
+        SYSTEM.assertThat(aObject).concat(bObject).isEquivalentTo("Object<a: Int, b: String>");
+        SYSTEM.assertThat(aObject).concat(anyObject).isEquivalentTo("Object<...>");
     }
 }

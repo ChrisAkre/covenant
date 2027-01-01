@@ -7,9 +7,7 @@ import dev.akre.covenant.types.TypeEngine;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Builds a {@link TestTypeSystem}, which includes fluent assertion capabilities.
- */
+/// Builds a [TestTypeSystem], which includes fluent assertion capabilities.
 public class TestTypeSystemBuilder extends AbstractTypeSystemBuilder<TestTypeSystemBuilder, TestTypeSystem> {
 
     public TestTypeSystemBuilder() {

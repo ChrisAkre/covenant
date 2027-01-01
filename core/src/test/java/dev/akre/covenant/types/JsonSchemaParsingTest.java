@@ -73,10 +73,10 @@ public class JsonSchemaParsingTest {
     @Test
     public void testAlgebraicParsing() throws Exception {
         JsonNode anyOfSchema = mapper.readTree("{\"anyOf\": [{\"type\": \"string\"}, {\"type\": \"integer\"}]}");
-        system.assertThat(parser.parse(anyOfSchema)).equivalentTo("String | Int");
+        system.assertThat(parser.parse(anyOfSchema)).isEquivalentTo("String | Int");
 
         JsonNode oneOfSchema = mapper.readTree("{\"oneOf\": [{\"type\": \"string\"}, {\"type\": \"boolean\"}]}");
-        system.assertThat(parser.parse(oneOfSchema)).equivalentTo("String | Bool");
+        system.assertThat(parser.parse(oneOfSchema)).isEquivalentTo("String | Bool");
 
         JsonNode allOfSchema = mapper.readTree("""
             {
@@ -86,10 +86,10 @@ public class JsonSchemaParsingTest {
               ]
             }
             """);
-        system.assertThat(parser.parse(allOfSchema)).equivalentTo("Object<a: Int, b: String, ...>");
+        system.assertThat(parser.parse(allOfSchema)).isEquivalentTo("Object<a: Int, b: String, ...>");
 
         JsonNode notSchema = mapper.readTree("{\"not\": {\"type\": \"null\"}}");
-        system.assertThat(parser.parse(notSchema)).equivalentTo("~Null");
+        system.assertThat(parser.parse(notSchema)).isEquivalentTo("~Null");
     }
 
     @Test
@@ -135,7 +135,7 @@ public class JsonSchemaParsingTest {
             }
             """;
         Type stringType = parser.parse(mapper.readTree(stringJson));
-        system.assertThat(stringType).equivalentTo("String & minlength 5 & maxlength 10");
+        system.assertThat(stringType).isEquivalentTo("String & minlength 5 & maxlength 10");
 
         // Array items length
         String arrayJson = """
@@ -147,7 +147,7 @@ public class JsonSchemaParsingTest {
             }
             """;
         Type arrayType = parser.parse(mapper.readTree(arrayJson));
-        system.assertThat(arrayType).equivalentTo("Array<Int...> & minitems 2 & maxitems 4");
+        system.assertThat(arrayType).isEquivalentTo("Array<Int...> & minitems 2 & maxitems 4");
     }
 
     @Test
@@ -170,7 +170,7 @@ public class JsonSchemaParsingTest {
         Type type = parser.parse(mapper.readTree(json));
         
         // Verify satisfy - tags is optional because it's not in 'required'
-        system.assertThat(type).equivalentTo("Object<tags?: Array<minlength 3...> & minlength 1, ...>");
+        system.assertThat(type).isEquivalentTo("Object<tags?: Array<minlength 3...> & minlength 1, ...>");
         
         // Verify satisfy
         system.assertThat("Object<tags: Array<'foo'>>").satisfies(type.repr());
@@ -182,6 +182,6 @@ public class JsonSchemaParsingTest {
     public void testPatternParsing() throws Exception {
         String json = "{\"type\": \"string\", \"pattern\": \"^a.*\"}";
         Type type = parser.parse(mapper.readTree(json));
-        system.assertThat(type).equivalentTo("String & matches \"^a.*\"");
+        system.assertThat(type).isEquivalentTo("String & matches \"^a.*\"");
     }
 }

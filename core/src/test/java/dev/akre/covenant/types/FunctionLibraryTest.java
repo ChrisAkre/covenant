@@ -4,9 +4,7 @@ import dev.akre.covenant.test.TestTypeSystem;
 import dev.akre.covenant.test.TestTypeSystemBuilder;
 import org.junit.jupiter.api.Test;
 
-/**
- * End-to-end evaluation tests for a sample JSON function library (math, string, logic, navigation).
- */
+/// End-to-end evaluation tests for a sample JSON function library (math, string, logic, navigation).
 public class FunctionLibraryTest {
 
     public static final TestTypeSystem JSON_WITH_FUNCTIONS = new TestTypeSystemBuilder(JsonTypeSystem.INSTANCE)

@@ -84,26 +84,26 @@ public class BoundedUniverseExhaustionTest {
         system.assertThat("Bool & true & false").isBottom();
         system.assertThat("Bool & ~true & ~false").isBottom();
         system.assertThat("Bool & neq true & neq false").isBottom();
-        system.assertThat("Bool").equivalentTo("true | false");
+        system.assertThat("Bool").isEquivalentTo("true | false");
 
         // Single-survivor narrowing
         system.assertThat("Bool & ~true")
                 .printsLike("Bool & false")
-                .equivalentTo("false");
+                .isEquivalentTo("false");
         system.assertThat("Bool & ~false")
                 .printsLike("Bool & true")
-                .equivalentTo("true");
+                .isEquivalentTo("true");
 
         // Bare neq true without Bool must NOT rewrite to eq false, and String & ~true stays String
         system.assertThat("neq true").printsLike("neq true");
-        system.assertThat("String & ~true").equivalentTo("String");
+        system.assertThat("String & ~true").isEquivalentTo("String");
 
         // Subtypes of Bool inherit the boolean closed domain
         TestTypeSystem sub = new TestTypeSystemBuilder(JsonTypeSystem.INSTANCE)
                 .atom("Flag").satisfies("Bool")
                 .build();
         sub.assertThat("Flag & ~true & ~false").isBottom();
-        sub.assertThat("Flag & ~true").equivalentTo("Flag & false");
+        sub.assertThat("Flag & ~true").isEquivalentTo("Flag & false");
     }
 
     @Test
@@ -141,7 +141,7 @@ public class BoundedUniverseExhaustionTest {
                         "Planets & ~'MERCURY' & ~'VENUS' & ~'EARTH' & ~'MARS' & ~'JUPITER'"
                                 + " & ~'SATURN' & ~'URANUS' & ~'NEPTUNE'")
                 .printsLike("'PLUTO' & Planets")
-                .equivalentTo("Planets & 'PLUTO'");
+                .isEquivalentTo("Planets & 'PLUTO'");
 
         // Constraint interaction on enum symbols
         system.assertThat("Planets & matches /^Z/").isBottom();
@@ -166,7 +166,7 @@ public class BoundedUniverseExhaustionTest {
         system.assertThat("Status & ~\"active\" & ~\"inactive\"").isBottom();
         system.assertThat("Status & ~\"active\"")
                 .printsLike("\"inactive\" & Status")
-                .equivalentTo("Status & \"inactive\"");
+                .isEquivalentTo("Status & \"inactive\"");
         system.assertThat("Status & matches /^z/").isBottom();
     }
 
@@ -189,7 +189,7 @@ public class BoundedUniverseExhaustionTest {
                 .build();
 
         // Bidirectional equivalence with literal union
-        system.assertThat("MyEnum").equivalentTo("\"a\" | \"b\"");
+        system.assertThat("MyEnum").isEquivalentTo("\"a\" | \"b\"");
         system.assertThat("\"a\"").satisfies("MyEnum");
         system.assertThat("\"b\"").satisfies("MyEnum");
         system.assertThat("\"c\"").notSatisfies("MyEnum");
@@ -197,7 +197,7 @@ public class BoundedUniverseExhaustionTest {
         // Exhaustion & narrowing
         system.assertThat("MyEnum & ~\"a\" & ~\"b\"").isBottom();
         system.assertThat("MyEnum & \"c\"").isBottom();
-        system.assertThat("MyEnum & ~\"a\"").equivalentTo("\"b\"");
+        system.assertThat("MyEnum & ~\"a\"").isEquivalentTo("\"b\"");
 
         // "a" | "b" must NOT repr to MyEnum or AliasEnum
         assertEquals("MyEnum", system.expression("MyEnum").repr());
@@ -206,11 +206,11 @@ public class BoundedUniverseExhaustionTest {
         assertFalse(unionRepr.contains("AliasEnum"), "Literal union must not repr as AliasEnum, got: " + unionRepr);
 
         // Intersecting two unbranded string enums
-        system.assertThat("MyEnum & EnumBC").equivalentTo("\"b\"");
+        system.assertThat("MyEnum & EnumBC").isEquivalentTo("\"b\"");
         system.assertThat("MyEnum & EnumCD").isBottom();
 
         // Alias-based string enum continues to exhaust via DNF
         system.assertThat("AliasEnum & ~\"a\" & ~\"b\"").isBottom();
-        system.assertThat("AliasEnum").equivalentTo("\"a\" | \"b\"");
+        system.assertThat("AliasEnum").isEquivalentTo("\"a\" | \"b\"");
     }
 }

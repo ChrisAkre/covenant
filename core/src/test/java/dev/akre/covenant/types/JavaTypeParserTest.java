@@ -19,25 +19,25 @@ public class JavaTypeParserTest {
     @Test
     public void testPrimitives() {
         Type str = parser.parse(String.class);
-        typeSystem.assertThat(str).equivalentTo("String");
+        typeSystem.assertThat(str).isEquivalentTo("String");
 
         Type i = parser.parse(int.class);
-        typeSystem.assertThat(i).equivalentTo("Int");
+        typeSystem.assertThat(i).isEquivalentTo("Int");
 
         Type iWrapper = parser.parse(Integer.class);
-        typeSystem.assertThat(iWrapper).equivalentTo("Int");
+        typeSystem.assertThat(iWrapper).isEquivalentTo("Int");
 
         Type bool = parser.parse(boolean.class);
-        typeSystem.assertThat(bool).equivalentTo("Bool");
+        typeSystem.assertThat(bool).isEquivalentTo("Bool");
 
         Type boolWrapper = parser.parse(Boolean.class);
-        typeSystem.assertThat(boolWrapper).equivalentTo("Bool");
+        typeSystem.assertThat(boolWrapper).isEquivalentTo("Bool");
 
         Type floatNum = parser.parse(float.class);
-        typeSystem.assertThat(floatNum).equivalentTo("Float");
+        typeSystem.assertThat(floatNum).isEquivalentTo("Float");
 
         Type num = parser.parse(Number.class);
-        typeSystem.assertThat(num).equivalentTo("Number");
+        typeSystem.assertThat(num).isEquivalentTo("Number");
     }
 
     enum Status {
@@ -47,7 +47,7 @@ public class JavaTypeParserTest {
     @Test
     public void testEnum() {
         Type status = parser.parse(Status.class);
-        typeSystem.assertThat(status).equivalentTo("String & (eq 'ACTIVE' | eq 'INACTIVE')");
+        typeSystem.assertThat(status).isEquivalentTo("String & (eq 'ACTIVE' | eq 'INACTIVE')");
     }
 
     @Test

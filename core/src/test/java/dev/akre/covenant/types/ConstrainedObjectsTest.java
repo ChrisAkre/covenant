@@ -6,10 +6,8 @@ import org.junit.jupiter.api.Test;
 
 import static dev.akre.covenant.test.TypeAssertions.*;
 
-/**
- * Tests for pattern-keyed (regex-constrained) object properties such as
- * {@code Object<[matches /^prefix/]: Int, ...>}.
- */
+/// Tests for pattern-keyed (regex-constrained) object properties such as
+/// `Object<[matches /^prefix/]: Int, ...>`.
 public class ConstrainedObjectsTest {
 
     public static final TestTypeSystem SYSTEM = TestTypeSystem.of(JsonTypeSystem.INSTANCE);
@@ -48,22 +46,22 @@ public class ConstrainedObjectsTest {
     public void testConstrainedAlgebra() {
         // Exact constraint matches
         SYSTEM.assertThat("Object<[matches \"^ext_\"]: Int> | Object<[matches \"^ext_\"]: String>")
-                .equivalentTo("Object<[matches \"^ext_\"]: Int | String>");
+                .isEquivalentTo("Object<[matches \"^ext_\"]: Int | String>");
         SYSTEM.assertThat("Object<[matches \"^ext_\"]: Int> & Object<[matches \"^ext_\"]: String>")
                 .isBottom();
 
         // Multiple exact constraints
         SYSTEM.assertThat("Object<[matches \"^a_\"]: Int, [matches \"^b_\"]: Int>")
                 .intersect("Object<[matches \"^a_\"]: Number, [matches \"^b_\"]: Number>")
-                .equivalentTo("Object<[matches \"^a_\"]: Int, [matches \"^b_\"]: Int>");
+                .isEquivalentTo("Object<[matches \"^a_\"]: Int, [matches \"^b_\"]: Int>");
         SYSTEM.assertThat("Object<[matches \"^a_\"]: Int, [matches \"^b_\"]: Int> | Object<[matches \"^a_\"]: String, [matches \"^b_\"]: String>")
-                .equivalentTo("Object<[matches \"^a_\"]: Int | String, [matches \"^b_\"]: Int | String>");
+                .isEquivalentTo("Object<[matches \"^a_\"]: Int | String, [matches \"^b_\"]: Int | String>");
 
         // Different patterns remain separate
         SYSTEM.assertThat("Object<[matches \"^a_\"]: Int, ...> & Object<[matches \"^b_\"]: String, ...>")
-                .equivalentTo("Object<[matches \"^a_\"]: Int, [matches \"^b_\"]: String, ...>");
+                .isEquivalentTo("Object<[matches \"^a_\"]: Int, [matches \"^b_\"]: String, ...>");
         SYSTEM.assertThat("Object<[matches \"^a_\"]: Int> | Object<[matches \"^b_\"]: Int>")
-                .equivalentTo("Object<[matches \"^a_\"]: Int> | Object<[matches \"^b_\"]: Int>");
+                .isEquivalentTo("Object<[matches \"^a_\"]: Int> | Object<[matches \"^b_\"]: Int>");
     }
 
     @Test
@@ -74,15 +72,15 @@ public class ConstrainedObjectsTest {
 
         // 'foo' must be both Int and Number -> Int
         SYSTEM.assertThat("Object<'foo': Int, ...> & Object<[matches /.*/]: Number, ...>")
-                .equivalentTo("Object<[matches /.*/]: Number, 'foo': Int, ...>");
+                .isEquivalentTo("Object<[matches /.*/]: Number, 'foo': Int, ...>");
 
         // Cross-constrained intersection
         SYSTEM.assertThat("Object<'foo': Int, 'bar': String, ...> & Object<[matches /^f.*/]: Number, ...>")
-                .equivalentTo("Object<[matches /^f.*/]: Number, 'foo': Int, 'bar': String, ...>");
+                .isEquivalentTo("Object<[matches /^f.*/]: Number, 'foo': Int, 'bar': String, ...>");
 
         // Distributing intersection over union with constraints
         SYSTEM.assertThat("(Object<'foo': Int, ...> | Object<'bar': Int, ...>) & Object<[matches /.*/]: Number, ...>")
-                .equivalentTo("Object<[matches /.*/]: Number, 'foo': Int, ...> | Object<[matches /.*/]: Number, 'bar': Int, ...>");
+                .isEquivalentTo("Object<[matches /.*/]: Number, 'foo': Int, ...> | Object<[matches /.*/]: Number, 'bar': Int, ...>");
     }
 
     // =========================================================================
@@ -104,14 +102,14 @@ public class ConstrainedObjectsTest {
 
         // Three-way overlap on "abc": Int & Number & Float -> Int
         SYSTEM.assertThat("Object<[matches /^a.*/]: Number, ...> & Object<[matches /.*b.*/]: Int, ...> & Object<[matches /.*c$/]: Float, ...>")
-                .term("abc", equivalentTo("Int"));
+                .term("abc", isEquivalentTo("Int"));
     }
 
     @Test
     public void testSpreadAndNestedOverlapIntersection() {
         SYSTEM.assertThat("Object<[matches /.*/]: Object<Range: Number, ...>>")
                 .intersect("Object<[matches /.*/]: Object<Id: String, ...>>")
-                .equivalentTo("Object<[matches /.*/]: Object<Range: Number, Id: String, ...>>");
+                .isEquivalentTo("Object<[matches /.*/]: Object<Range: Number, Id: String, ...>>");
 
         SYSTEM.assertThat("Object<[matches /.*/]: Object<a: Int>>")
                 .intersect("Object<[matches /.*/]: Object<a: String>>")
@@ -119,7 +117,7 @@ public class ConstrainedObjectsTest {
 
         SYSTEM.assertThat("Object<[matches /a.*/]: Object<[matches /b.*/]: Int>>")
                 .intersect("Object<[matches /a.*/]: Object<[matches /b.*/]: Number>>")
-                .equivalentTo("Object<[matches /a.*/]: Object<[matches /b.*/]: Int>>");
+                .isEquivalentTo("Object<[matches /a.*/]: Object<[matches /b.*/]: Int>>");
 
         String type1 = "Object<[matches /^a.*/]: Object<[matches /^b.*/]: Int, ...>, ...>";
         String type2 = "Object<[matches /.*x$/]: Object<[matches /.*y$/]: String, ...>, ...>";
@@ -138,6 +136,6 @@ public class ConstrainedObjectsTest {
     @Test
     public void testComplexRegexConstraintsDisjoint() {
         SYSTEM.assertThat("Object<[matches /^a/]: Int, ...> & Object<[matches /^b/]: String, ...>")
-                .equivalentTo("Object<[matches /^a/]: Int, [matches /^b/]: String, ...>");
+                .isEquivalentTo("Object<[matches /^a/]: Int, [matches /^b/]: String, ...>");
     }
 }

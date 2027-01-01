@@ -4,18 +4,16 @@ import dev.akre.covenant.test.TestTypeSystem.TypeAssertion;
 
 import java.util.function.Consumer;
 
-/**
- * Static matcher factories for use with {@link TypeAssertion#term(String, Consumer[])}
- * and {@link TypeAssertion#term(int, Consumer[])}.
- *
- * <pre>{@code
- * import static dev.akre.covenant.test.TypeAssertions.*;
- *
- * system.assertThat("Object<'1': Int, 'name': String>")
- *     .term("'1'", satisfies("Int"))
- *     .term("'name'", satisfies("String"));
- * }</pre>
- */
+/// Static matcher factories for use with [TypeAssertion#term(String, Consumer[])]
+/// and [TypeAssertion#term(int, Consumer[])].
+///
+/// ```java
+/// import static dev.akre.covenant.test.TypeAssertions.*;
+///
+/// system.assertThat("Object<'1': Int, 'name': String>")
+///     .term("'1'", satisfies("Int"))
+///     .term("'name'", satisfies("String"));
+/// ```
 public final class TypeAssertions {
 
     private TypeAssertions() {}
@@ -36,12 +34,12 @@ public final class TypeAssertions {
         return a -> a.notSatisfiedBy(expected);
     }
 
-    public static Consumer<TypeAssertion> equivalentTo(String expected) {
-        return a -> a.equivalentTo(expected);
+    public static Consumer<TypeAssertion> isEquivalentTo(String expected) {
+        return a -> a.isEquivalentTo(expected);
     }
 
-    public static Consumer<TypeAssertion> notEquivalentTo(String expected) {
-        return a -> a.notEquivalentTo(expected);
+    public static Consumer<TypeAssertion> isNotEquivalentTo(String expected) {
+        return a -> a.isNotEquivalentTo(expected);
     }
 
     public static Consumer<TypeAssertion> isSubtypeOf(String expected) {
