@@ -227,10 +227,21 @@ public class TypeTheoryTest {
                 .atom("Shape").asAbstract()
                 .atom("Circle").satisfies("Shape")
                 .atom("Square").satisfies("Shape")
+                .atom("Label")
                 .build();
 
-        // If Shape is abstract, ~Shape == ~(Circle | Square) == ~Circle & ~Square
+        // If Shape is abstract, ~Shape == ~(Circle | Square) == ~Circle & ~Square (both equal Label)
         shallow.assertThat("~Shape").equivalentTo("~Circle & ~Square");
+
+        // When Circle and Square exhaust the entire universe, ~Shape collapses to bottom
+        TestTypeSystem exhausted = new TestTypeSystemBuilder()
+                .atom("Any").asTop()
+                .atom("Nothing").asBottom()
+                .atom("Shape").asAbstract()
+                .atom("Circle").satisfies("Shape")
+                .atom("Square").satisfies("Shape")
+                .build();
+        exhausted.assertThat("~Shape").isBottom();
 
         TestTypeSystem deep = new TestTypeSystemBuilder()
                 .atom("Any").asTop()
@@ -240,6 +251,7 @@ public class TypeTheoryTest {
                 .atom("Circle").satisfies("Shape")
                 .atom("Triangle").satisfies("Polygon")
                 .atom("Square").satisfies("Polygon")
+                .atom("Label")
                 .build();
 
         deep.assertThat("~Polygon").equivalentTo("~Triangle & ~Square");
