@@ -265,4 +265,24 @@ public class ApiSmokeTest {
         assertThrows(TypeValidationException.class, () -> new JsonSchemaParser(TypeSystems.builder().atom("Only").build()));
         assertThrows(TypeParseException.class, () -> ts.expression("String &"));
     }
+
+    @Test
+    public void testCommonSubtypesApi() {
+        TypeSystem system = TypeSystems.builder()
+                .atom("Any").asTop()
+                .atom("None").asBottom()
+                .atom("A").asAbstract()
+                .atom("B").asAbstract()
+                .atom("C").satisfies("A", "B")
+                .atom("D").satisfies("A", "B")
+                .build();
+
+        Type a = system.type("A");
+        Type b = system.type("B");
+        java.util.Set<Type> common = system.commonSubtypes(a, b);
+
+        assertEquals(2, common.size());
+        assertTrue(common.contains(system.type("C")));
+        assertTrue(common.contains(system.type("D")));
+    }
 }

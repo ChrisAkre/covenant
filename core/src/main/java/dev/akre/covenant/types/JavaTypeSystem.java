@@ -82,7 +82,7 @@ public final class JavaTypeSystem {
             } else {
                 // Logic for aliases/functions (Semantic round-trip)
                 TypeDef requiredSpec = other.parseDef(refDef.repr());
-                if (!other.satisfies(otherDef, requiredSpec)) {
+                if (!other.isSubtypeOf(otherDef, requiredSpec)) {
                     throw new TypeValidationException(
                             "Type '%s' is incompatible with JavaTypeSystem. Expected at least: %s, Found: %s"
                                     .formatted(name, requiredSpec.repr(), otherDef.repr()));

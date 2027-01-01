@@ -1,122 +1,103 @@
 package dev.akre.covenant.types;
 
+import dev.akre.covenant.api.Type;
+import dev.akre.covenant.test.TestTypeSystem;
+import dev.akre.covenant.test.TestTypeSystemBuilder;
 import org.junit.jupiter.api.Test;
 
+/// Primary specification test connecting formal type theory (Boolean lattices, 
+/// subtyping, set-theoretic negation, and variance) to Covenant's type engine.
+///
+/// ## How Covenant maps to type theory
+///
+/// - **Types as sets:** Every type denotes a set of runtime values. `top` is the
+///   universal set; `bottom` is the empty set (contradiction / uninhabited type).
+/// - **Subtyping (`<=`):** `A <= B` holds iff every value in `A` is
+///   also in `B`, equivalently `A & ~B == bottom`. In tests, use
+///   `isSubtypeOf` / `isSupertypeOf` for pure lattice laws where `bottom`
+///   is expected, and `satisfies` / `isEquivalentTo` for inhabited types.
+/// - **Boolean algebra:** Unions (`|`) are least upper bounds (join), intersections
+///   (`&`) are greatest lower bounds (meet), and negation (`~`) is set complement.
+///   Together they satisfy distributivity, involution, and De Morgan's laws.
+/// - **Closed nominal universe:** Concrete nominal atoms are mutually disjoint by default
+///   (`String & Int == bottom`), and the complement of an abstract nominal atom
+///   distributes over its descendants (`~Shape == ~Circle & ~Square`).
+/// - **Multiple inheritance:** When an atom satisfies multiple parents, the meet
+///   `A & B` resolves to the union of their greatest lower bounds.
+/// - **Function variance:** Arrows `(P) -> R` are contravariant in parameters
+///   (`P`) and covariant in return types (`R`).
 public class TypeTheoryTest {
 
+    // =========================================================================
+    // 1. Lattice Axioms (Partial Order, Join, Meet, Distributivity, Complements)
+    // =========================================================================
+
     @Test
-    public void testAxioms() {
+    public void testLatticeAxioms() {
         TestTypeSystem system = new TestTypeSystemBuilder()
-                .atom("top")
-                .asTop()
-                .atom("bottom")
-                .asBottom()
+                .atom("top").asTop()
+                .atom("bottom").asBottom()
                 .atom("A")
                 .atom("B")
                 .atom("C")
                 .build();
 
         // Reflexivity
-        system.assertThat("A").satisfies("A");
+        system.assertThat("A").isSubtypeOf("A");
 
-        // The Universal Set (Top)
-        system.assertThat("A").satisfies("top");
-        system.assertThat("top").satisfies("top");
+        // Universal set (top)
+        system.assertThat("A").isSubtypeOf("top");
+        system.assertThat("top").isSubtypeOf("top");
         system.assertThat("top").notSatisfies("A");
 
-        // The Empty Set (Bottom / Contradiction)
-        system.assertThat("bottom").satisfies("A");
-        system.assertThat("bottom").satisfies("bottom");
-        system.assertThat("A").notSatisfies("bottom");
+        // Empty set (bottom / contradiction): bottom <= T for all T, and A </= bottom for inhabited A
+        system.assertThat("bottom").isSubtypeOf("A");
+        system.assertThat("bottom").isSubtypeOf("bottom");
+        system.assertThat("bottom").isBottom();
+        system.assertThat("A").isNotSubtypeOf("bottom");
+        system.assertThat("top").isSupertypeOf("bottom");
 
-        // ==========================================
-        // 2. UNIONS (The Least Upper Bound)
-        // ==========================================
-
-        // Subsumption
+        // Unions (Least Upper Bound / join)
         system.assertThat("A").satisfies("A | B");
         system.assertThat("B").satisfies("A | B");
         system.assertThat("A | B").notSatisfies("A");
+        system.assertThat("A | A").isEquivalentTo("A");
+        system.assertThat("A | B").isEquivalentTo("B | A");
+        system.assertThat("A | bottom").isEquivalentTo("A");
+        system.assertThat("A | top").isEquivalentTo("top");
 
-        // Idempotence & Commutativity
-        system.assertThat("A | A").satisfies("A");
-        system.assertThat("A").satisfies("A | A");
-        system.assertThat("A | B").satisfies("B | A");
+        // Intersections (Greatest Lower Bound / meet)
+        system.assertThat("A & B").isSubtypeOf("A");
+        system.assertThat("A & B").isSubtypeOf("B");
+        system.assertThat("A").isNotSubtypeOf("A & B");
+        system.assertThat("A & A").isEquivalentTo("A");
+        system.assertThat("A & B").isSubtypeOf("B & A");
+        system.assertThat("A & top").isEquivalentTo("A");
+        system.assertThat("A & bottom").isBottom();
 
-        // Top/Bottom Identity
-        system.assertThat("A | bottom").satisfies("A");
-        system.assertThat("A").satisfies("A | bottom");
-        system.assertThat("A | top").satisfies("top");
-        system.assertThat("top").satisfies("A | top");
+        // Distributivity
+        system.assertThat("A & (B | C)").isSubtypeOf("(A & B) | (A & C)");
+        system.assertThat("(A & B) | (A & C)").isSubtypeOf("A & (B | C)");
+        system.assertThat("A | (B & C)").isEquivalentTo("(A | B) & (A | C)");
 
-        // ==========================================
-        // 3. INTERSECTIONS (The Greatest Lower Bound)
-        // ==========================================
-
-        // Narrowing
-        system.assertThat("A & B").satisfies("A");
-        system.assertThat("A & B").satisfies("B");
-        system.assertThat("A").notSatisfies("A & B");
-
-        // Idempotence & Commutativity
-        system.assertThat("A & A").satisfies("A");
-        system.assertThat("A").satisfies("A & A");
-        system.assertThat("A & B").satisfies("B & A");
-
-        // Top/Bottom Identity
-        system.assertThat("A & top").satisfies("A");
-        system.assertThat("A").satisfies("A & top");
-        system.assertThat("A & bottom").satisfies("bottom");
-
-        // ==========================================
-        // 4. DISTRIBUTIVITY
-        // ==========================================
-
-        // Intersection distributes over Union: A & (B | C) == (A & B) | (A & C)
-        system.assertThat("A & (B | C)").satisfies("(A & B) | (A & C)");
-        system.assertThat("(A & B) | (A & C)").satisfies("A & (B | C)");
-
-        // Union distributes over Intersection: A | (B & C) == (A | B) & (A | C)
-        system.assertThat("A | (B & C)").satisfies("(A | B) & (A | C)");
-        system.assertThat("(A | B) & (A | C)").satisfies("A | (B & C)");
-
-        // ==========================================
-        // 5. NEGATION & COMPLEMENTS
-        // ==========================================
-
-        // Double Negation Elimination
-        system.assertThat("~(~A)").satisfies("A");
-        system.assertThat("A").satisfies("~(~A)");
-
-        // Bound Inversion
-        system.assertThat("~top").satisfies("bottom");
-        system.assertThat("~bottom").satisfies("top");
-
-        // Law of Non-Contradiction (Intersection with complement is empty)
-        system.assertThat("A & ~A").satisfies("bottom");
-
-        // Law of Excluded Middle (Union with complement is universal)
+        // Negation & complements
+        system.assertThat("~(~A)").isEquivalentTo("A");
+        system.assertThat("~top").isBottom();
+        system.assertThat("~bottom").isEquivalentTo("top");
+        system.assertThat("A & ~A").isBottom();
         system.assertThat("top").satisfies("A | ~A");
 
-        // Contrapositive (If A <: A | B, then ~(A | B) <: ~A)
+        // Contrapositive: A <= A | B implies ~(A | B) <= ~A
         system.assertThat("~(A | B)").satisfies("~A");
         system.assertThat("~A").notSatisfies("~(A | B)");
 
-        // ==========================================
-        // 6. DE MORGAN'S LAWS
-        // ==========================================
-
-        // ~(A | B) == ~A & ~B
-        system.assertThat("~(A | B)").satisfies("~A & ~B");
-        system.assertThat("~A & ~B").satisfies("~(A | B)");
-
-        // ~(A & B) == ~A | ~B
-        system.assertThat("~(A & B)").satisfies("~A | ~B");
-        system.assertThat("~A | ~B").satisfies("~(A & B)");
+        // De Morgan's laws
+        system.assertThat("~(A | B)").isEquivalentTo("~A & ~B");
+        system.assertThat("~(A & B)").isEquivalentTo("~A | ~B");
     }
 
     @Test
-    public void testIdentities() {
+    public void testJsonIdentitiesAndDisjointAtoms() {
         TestTypeSystem system = new TestTypeSystemBuilder(JsonTypeSystem.INSTANCE).build();
 
         // Self-satisfaction
@@ -124,29 +105,107 @@ public class TypeTheoryTest {
         system.assertThat("'foo'").satisfies("'foo'");
         system.assertThat("top").satisfies("top");
 
-        // Top and Bottom
+        // Top and Bottom aliases
         system.assertThat("bottom").isBottom();
         system.assertThat("String").satisfies("top");
         system.assertThat("Any").satisfies("top");
         system.assertThat("top").satisfies("Any");
-        system.assertThat("bottom").satisfies("Any");
+        system.assertThat("bottom").isSubtypeOf("Any");
+
+        // Disjoint concrete atoms have an empty intersection
+        system.assertThat("String & Int").isBottom();
+
+        // Union & intersection membership on concrete types
+        system.assertThat("String").satisfies("String | Int");
+        system.assertThat("Int").satisfies("String | Int");
+        system.assertThat("String | Int").satisfiedBy("String");
+        system.assertThat("Bool").notSatisfies("String | Int");
+
+        system.assertThat("String & 'foo'").satisfies("String");
+        system.assertThat("String & 'foo'").satisfies("'foo'");
+        system.assertThat("String").notSatisfies("String & 'foo'");
+
+        system.assertThat("Null & ~Null").isBottom();
+        system.assertThat("String & ~Null")
+                .printsLike("String")
+                .isEquivalentTo("String");
     }
+
+    // =========================================================================
+    // 2. Simplification, Optionality, and Null Coalescing
+    // =========================================================================
+
+    @Test
+    public void testRedundantNegationSimplification() {
+        TestTypeSystem system = new TestTypeSystemBuilder(JsonTypeSystem.INSTANCE).build();
+
+        // Disjoint atoms: A & ~B simplifies to A (both operand orders)
+        system.assertThat("String & ~Null").printsLike("String");
+        system.assertThat("~Null & String").printsLike("String");
+        system.assertThat("(String | Null) & ~Null").printsLike("String");
+        system.assertThat("Int & ~String").printsLike("Int");
+
+        // Disjoint structural and symbol types
+        system.assertThat("Object<a: Int> & ~Null").printsLike("Object<a: Int>");
+        system.assertThat("'foo' & ~'bar'").printsLike("'foo'");
+
+        // Non-disjoint types must preserve negation
+        system.assertThat("Number & ~Int").printsLike("Number & ~Int");
+        system.assertThat("String & ~'foo'").printsLike("String & ~'foo'");
+
+        // Union dual: if A & B = bottom, then A <= ~B, so A | ~B simplifies to ~B
+        system.assertThat("String | ~Null").printsLike("~Null");
+        system.assertThat("(String & 'foo') | ~Null").printsLike("~Null");
+        system.assertThat("Int | ~Number").printsLike("Int | ~Number");
+
+        // Multiple inheritance: overlapping ancestors preserve negation; disjoint siblings simplify
+        TestTypeSystem miSystem = new TestTypeSystemBuilder()
+                .atom("Any").asTop()
+                .atom("None").asBottom()
+                .atom("A")
+                .atom("B")
+                .atom("C").satisfies("A", "B")
+                .atom("F").satisfies("A")
+                .build();
+
+        miSystem.assertThat("A & ~B").printsLike("A & ~B");
+        miSystem.assertThat("C & ~F").printsLike("C");
+    }
+
+    @Test
+    public void testOptionalAndNullCoalesceAlgebra() {
+        TestTypeSystem system = new TestTypeSystemBuilder(JsonTypeSystem.INSTANCE).build();
+
+        // Optional shorthand: T? == T | Null
+        system.assertThat("String").satisfies("String?");
+        system.assertThat("Null").satisfies("String?");
+        system.assertThat("Null").notSatisfies("String? & 'foo'");
+
+        // Manual null-coalesce: (T1 & ~Null) | T2
+        Type t1 = system.expression("String | Null");
+        Type t2 = system.expression("String");
+        Type nullType = system.find("Null").orElseThrow();
+        Type result = t1.intersect(nullType.negate()).union(t2);
+        system.assertThat(result).isEquivalentTo("String");
+    }
+
+    // =========================================================================
+    // 3. Literal Orthogonality & Closed Nominal Universe
+    // =========================================================================
 
     @Test
     public void testLiteralOrthogonality() {
         TestTypeSystem system = new TestTypeSystemBuilder(JsonTypeSystem.INSTANCE).build();
 
         system.assertThat("'foo'").notSatisfies("'bar'");
-        system.assertThat("'foo'").notSatisfies("String"); // Orthogonal atoms
+        system.assertThat("'foo'").notSatisfies("String"); // Symbols are orthogonal to Strings
     }
 
     @Test
-    public void testNominalUniverse() {
+    public void testClosedNominalUniverse() {
         TestTypeSystem system = new TestTypeSystemBuilder()
-                .atom("top")
-                .asTop()
-                .atom("bottom")
-                .asBottom()
+                .atom("top").asTop()
+                .atom("bottom").asBottom()
                 .atom("A")
                 .atom("B")
                 .atom("C")
@@ -158,12 +217,91 @@ public class TypeTheoryTest {
     }
 
     @Test
+    public void testAbstractNominalInversion() {
+        TestTypeSystem shallow = new TestTypeSystemBuilder()
+                .atom("Any").asTop()
+                .atom("Nothing").asBottom()
+                .atom("Shape").asAbstract()
+                .atom("Circle").satisfies("Shape")
+                .atom("Square").satisfies("Shape")
+                .atom("Label")
+                .build();
+
+        // If Shape is abstract, ~Shape == ~(Circle | Square) == ~Circle & ~Square (both equal Label)
+        shallow.assertThat("~Shape").isEquivalentTo("~Circle & ~Square");
+
+        // When Circle and Square exhaust the entire universe, ~Shape collapses to bottom
+        TestTypeSystem exhausted = new TestTypeSystemBuilder()
+                .atom("Any").asTop()
+                .atom("Nothing").asBottom()
+                .atom("Shape").asAbstract()
+                .atom("Circle").satisfies("Shape")
+                .atom("Square").satisfies("Shape")
+                .build();
+        exhausted.assertThat("~Shape").isBottom();
+
+        TestTypeSystem deep = new TestTypeSystemBuilder()
+                .atom("Any").asTop()
+                .atom("Nothing").asBottom()
+                .atom("Shape").asAbstract()
+                .atom("Polygon").asAbstract().satisfies("Shape")
+                .atom("Circle").satisfies("Shape")
+                .atom("Triangle").satisfies("Polygon")
+                .atom("Square").satisfies("Polygon")
+                .atom("Label")
+                .build();
+
+        deep.assertThat("~Polygon").isEquivalentTo("~Triangle & ~Square");
+        deep.assertThat("~Shape").isEquivalentTo("~Triangle & ~Square & ~Circle");
+    }
+
+    // =========================================================================
+    // 4. Multiple Inheritance & Greatest Lower Bounds
+    // =========================================================================
+
+    @Test
+    public void testMultipleInheritanceAndGLB() {
+        TestTypeSystem system = new TestTypeSystemBuilder()
+                .atom("Any").asTop()
+                .atom("None").asBottom()
+                .atom("A").asAbstract()
+                .atom("B").asAbstract()
+                .atom("D").asAbstract()
+                .atom("C").satisfies("A", "B")
+                .atom("E").satisfies("C", "D")
+                .atom("F").satisfies("A")
+                .build();
+
+        // Direct, cross-branch, and indirect multiple inheritance
+        system.assertThat("A & B").isEquivalentTo("C");
+        system.assertThat("C & D").isEquivalentTo("E");
+        system.assertThat("A & D").isEquivalentTo("E");
+
+        // Disjoint branches sharing an ancestor collapse to bottom
+        system.assertThat("C & F").isBottom();
+
+        // Multiple independent GLBs form a union
+        TestTypeSystem diamond = new TestTypeSystemBuilder()
+                .atom("Any").asTop()
+                .atom("None").asBottom()
+                .atom("A").asAbstract()
+                .atom("B").asAbstract()
+                .atom("C").satisfies("A", "B")
+                .atom("D").satisfies("A", "B")
+                .build();
+
+        diamond.assertThat("A & B").isEquivalentTo("C | D");
+    }
+
+    // =========================================================================
+    // 5. Function Subtyping (Variance & Bounds)
+    // =========================================================================
+
+    @Test
     public void testFunctionAxioms() {
         TestTypeSystem system = new TestTypeSystemBuilder()
-                .atom("top")
-                .asTop()
-                .atom("bottom")
-                .asBottom()
+                .atom("top").asTop()
+                .atom("bottom").asBottom()
                 .atom("A")
                 .atom("B")
                 .atom("C")
@@ -174,47 +312,24 @@ public class TypeTheoryTest {
                 .functionAlias("f", "(P1) -> R1", "(P2) -> R2")
                 .build();
 
-        // ==========================================
-        // 1. REFLEXIVITY
-        // ==========================================
+        // Reflexivity
         system.assertThat("(A) -> B").satisfies("(A) -> B");
 
-        // ==========================================
-        // 2. COVARIANCE (Return Types)
-        // ==========================================
-        // If the return type is narrower, the function is narrower.
-        // Since R1 & R2 <: R1, then (A) -> (R1 & R2) <: (A) -> R1
-        system.assertThat("(A) -> (R1 & R2)").satisfies("(A) -> R1");
+        // Covariance in return types: R1 & R2 <= R1 implies (A) -> (R1 & R2) <= (A) -> R1
+        system.assertThat("(A) -> (R1 & R2)").isSubtypeOf("(A) -> R1");
         system.assertThat("(A) -> R1").notSatisfies("(A) -> (R1 & R2)");
 
-        // ==========================================
-        // 3. CONTRAVARIANCE (Parameter Types)
-        // ==========================================
-        // If the parameter type is wider, the function is narrower (it can handle more inputs).
-        // Since P1 <: P1 | P2, then (P1 | P2) -> B <: (P1) -> B
+        // Contravariance in parameter types: P1 <= P1 | P2 implies (P1 | P2) -> B <= (P1) -> B
         system.assertThat("(P1 | P2) -> B").satisfies("(P1) -> B");
         system.assertThat("(P1) -> B").notSatisfies("(P1 | P2) -> B");
 
-        // ==========================================
-        // 4. ARROW DISTRIBUTIVITY (Algebraic Equivalence)
-        // ==========================================
-
-        // Union of Parameters:
-        // A function accepting A or B must satisfy the requirements of a function accepting A AND a function accepting
-        // B.
-        //        system.assertThat("(A | B) -> C").satisfies("((A) -> C) & ((B) -> C)");
-        //        system.assertThat("((A) -> C) & ((B) -> C)").satisfies("(A | B) -> C");
-
-        // ==========================================
-        // 5. UNIVERSAL FUNCTION BOUNDS
-        // ==========================================
-
-        // The Top Function: Accepts nothing (vacuously), returns anything. Every function is a subtype of this.
+        // Universal function bounds:
+        // Top function accepts nothing (bottom) and returns anything (top).
         system.assertThat("(A) -> B").satisfies("(bottom) -> top");
+        // Bottom function accepts anything (top) and never returns (bottom).
+        system.assertThat("(top) -> bottom").isSubtypeOf("(A) -> B");
 
-        // The Bottom Function: Accepts anything, never returns. It is a subtype of every function.
-        system.assertThat("(top) -> bottom").satisfies("(A) -> B");
-
+        // Overloaded function evaluation
         system.assertThat("f").withArgs("P1").evaluatesTo("R1");
         system.assertThat("f").withArgs("P2").evaluatesTo("R2");
         system.assertThat("f").withArgs("P1|P2").evaluatesTo("R1|R2");

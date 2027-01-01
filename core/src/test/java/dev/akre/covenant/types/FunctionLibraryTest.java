@@ -1,8 +1,11 @@
 package dev.akre.covenant.types;
 
+import dev.akre.covenant.test.TestTypeSystem;
+import dev.akre.covenant.test.TestTypeSystemBuilder;
 import org.junit.jupiter.api.Test;
 
-public class JsonTypesTest {
+/// End-to-end evaluation tests for a sample JSON function library (math, string, logic, navigation).
+public class FunctionLibraryTest {
 
     public static final TestTypeSystem JSON_WITH_FUNCTIONS = new TestTypeSystemBuilder(JsonTypeSystem.INSTANCE)
             .functionAlias("null_coalesce", "(T1, T2) -> (T1&~Null)|T2")
@@ -41,17 +44,14 @@ public class JsonTypesTest {
     public void testMathFunctions() {
         TestTypeSystem system = JSON_WITH_FUNCTIONS;
 
-        // add: <T: Float | Int>(T, T) -> T
         system.assertThat("add").withArgs("Int", "Int").evaluatesTo("Int");
         system.assertThat("add").withArgs("Float", "Float").evaluatesTo("Float");
         system.assertThat("add").withArgs("Float", "Int").evaluatesTo("Float");
         system.assertThat("add").withArgs("Int", "Float").evaluatesTo("Float");
 
-        // div: (Float, Float) -> Float
         system.assertThat("div").withArgs("Float", "Float").evaluatesTo("Float");
         system.assertThat("div").withArgs("Int", "Int").evaluatesTo("Float");
 
-        // abs: <T: Float | Int>(T) -> T
         system.assertThat("abs").withArgs("Int").evaluatesTo("Int");
         system.assertThat("abs").withArgs("Float").evaluatesTo("Float");
     }
@@ -60,8 +60,6 @@ public class JsonTypesTest {
     public void testStringFunctions() {
         TestTypeSystem system = JSON_WITH_FUNCTIONS;
 
-        // concat: (String, String) -> String & <T>(Array<T...>, Array<T...>) -> Array<T...> & (Object<...>,
-        // Object<...>) -> Object<...>
         system.assertThat("concat").withArgs("String", "String").evaluatesTo("String");
         system.assertThat("concat").withArgs("Array<Int...>", "Array<Int...>").evaluatesTo("Array<Int...>");
         system.assertThat("concat").withArgs("Object<...>", "Object<...>").evaluatesTo("Object<...>");

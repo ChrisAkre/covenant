@@ -1,5 +1,7 @@
 package dev.akre.covenant.types;
 
+import dev.akre.covenant.test.TestTypeSystem;
+
 import static org.junit.jupiter.api.Assertions.*;
 
 import dev.akre.covenant.api.Type;

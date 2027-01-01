@@ -1,5 +1,7 @@
 package dev.akre.covenant.types;
 
+import dev.akre.covenant.test.TestTypeSystem;
+
 import dev.akre.covenant.api.Type;
 import org.junit.jupiter.api.Test;
 import java.util.List;

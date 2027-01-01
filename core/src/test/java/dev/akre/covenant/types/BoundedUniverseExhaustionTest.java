@@ -1,5 +1,8 @@
 package dev.akre.covenant.types;
 
+import dev.akre.covenant.test.TestTypeSystem;
+import dev.akre.covenant.test.TestTypeSystemBuilder;
+
 import static org.junit.jupiter.api.Assertions.*;
 
 import org.junit.jupiter.api.Test;
@@ -22,7 +25,7 @@ public class BoundedUniverseExhaustionTest {
         system.assertThat("top").satisfies("Number | String");
 
         // Excluding only Int and String leaves Float and Number
-        system.assertThat("~Int & ~String").notSatisfies("bottom");
+        system.assertThat("~Int & ~String").isNotBottom();
     }
 
     @Test
@@ -47,15 +50,15 @@ public class BoundedUniverseExhaustionTest {
         system.assertThat("Polygon & ~Triangle").satisfies("Square");
 
         // Partial exclusion must NOT collapse
-        system.assertThat("Shape & ~Circle").notSatisfies("bottom");
-        system.assertThat("Polygon & ~Triangle").notSatisfies("bottom");
+        system.assertThat("Shape & ~Circle").isNotBottom();
+        system.assertThat("Polygon & ~Triangle").isNotBottom();
     }
 
     @Test
     public void testAbstractNumericHierarchyVsConcreteJsonNumber() {
         // In JsonTypeSystem, Number is concrete (open), so Number & ~Int & ~Float stays inhabited
         TestTypeSystem json = TestTypeSystem.of(JsonTypeSystem.INSTANCE);
-        json.assertThat("Number & ~Int & ~Float").notSatisfies("bottom");
+        json.assertThat("Number & ~Int & ~Float").isNotBottom();
 
         // When a host language explicitly marks a numeric parent abstract, it exhausts cleanly
         TestTypeSystem sealedNum = new TestTypeSystemBuilder()
@@ -70,7 +73,7 @@ public class BoundedUniverseExhaustionTest {
         sealedNum.assertThat("Num & ~Int & ~Float").isBottom();
         sealedNum.assertThat("Num & ~Float").isBottom();
         sealedNum.assertThat("Num").satisfies("Int | Float");
-        sealedNum.assertThat("Num & ~Int").notSatisfies("bottom");
+        sealedNum.assertThat("Num & ~Int").isNotBottom();
     }
 
     @Test

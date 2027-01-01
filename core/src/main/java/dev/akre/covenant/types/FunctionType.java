@@ -220,7 +220,7 @@ public record FunctionType(Set<Signature> signatures) implements ApplicableDef {
                         TypeDef thisArg = thisScope.resolve(expr.typeParams().get(i));
                         TypeDef otherArg =
                                 otherScope.resolve(otherSig.expr().typeParams().get(i));
-                        if (!system.satisfies(otherArg, thisArg)) return false;
+                        if (!system.isSubtypeOf(otherArg, thisArg)) return false;
                     } catch (Exception e) {
                         return false;
                     }
@@ -230,7 +230,7 @@ public record FunctionType(Set<Signature> signatures) implements ApplicableDef {
                 try {
                     TypeDef thisRet = thisScope.resolve(expr.returnType());
                     TypeDef otherRet = otherScope.resolve(otherSig.expr().returnType());
-                    return system.satisfies(thisRet, otherRet);
+                    return system.isSubtypeOf(thisRet, otherRet);
                 } catch (Exception e) {
                     return false;
                 }

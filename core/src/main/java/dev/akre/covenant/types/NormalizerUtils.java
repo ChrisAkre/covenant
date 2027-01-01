@@ -225,7 +225,7 @@ public class NormalizerUtils {
         return TypeSystemUtils.unionStream(system.typeDefs().values().stream()
                         .filter(t -> t.satisfiesOther(system, self) &&
                                 t.satisfiesOther(system, other) &&
-                                !system.satisfies(t, system.bottomDef()))
+                                !system.isSubtypeOf(t, system.bottomDef()))
                         .flatMap(TypeSystemUtils::unionStream)
                         .collect(unionCollector(system)))
                 .collect(Collectors.toSet());

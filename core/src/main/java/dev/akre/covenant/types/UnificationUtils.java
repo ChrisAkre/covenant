@@ -87,7 +87,7 @@ public class UnificationUtils {
             // Never encountered covariantly → fall back to combined upper bound.
             TypeDef resolved = (lower == null) ? combinedUpper : lower;
 
-            if (!system.satisfies(resolved, combinedUpper)) {
+            if (!system.isSubtypeOf(resolved, combinedUpper)) {
                 return Optional.empty();
             }
 
@@ -98,7 +98,7 @@ public class UnificationUtils {
         Bindings evalScope = new Bindings(system, finalBindings);
         for (int i = 0; i < expr.typeParams().size(); i++) {
             TypeDef expectedParamType = evalScope.resolve(expr.typeParams().get(i));
-            if (expectedParamType == null || !system.satisfies(args.get(i), expectedParamType)) {
+            if (expectedParamType == null || !system.isSubtypeOf(args.get(i), expectedParamType)) {
                 return Optional.empty();
             }
         }
@@ -148,7 +148,7 @@ public class UnificationUtils {
 
                     // Fully known union: check satisfaction directly.
                     if (unknown.isEmpty()) {
-                        return ctx.system().satisfies(actual, knownUnion);
+                        return ctx.system().isSubtypeOf(actual, knownUnion);
                     }
 
                     // Non-deterministic branch (e.g., T | K): too complex for linear extraction.
@@ -277,8 +277,8 @@ public class UnificationUtils {
         TypeDef resolved = ctx.bindings().resolve(expected);
         return resolved != null
                 && (isCovariant
-                        ? ctx.system().satisfies(actual, resolved)
-                        : ctx.system().satisfies(resolved, actual));
+                        ? ctx.system().isSubtypeOf(actual, resolved)
+                        : ctx.system().isSubtypeOf(resolved, actual));
     }
 
     private static boolean containsTypeVars(TypeExpr expr, Set<String> typeVars) {
@@ -371,7 +371,7 @@ public class UnificationUtils {
             }
 
             // If the original argument contains types not covered by the successful domains, fail.
-            if (!system.satisfies(originalArgs.get(i), unionOfDomains)) {
+            if (!system.isSubtypeOf(originalArgs.get(i), unionOfDomains)) {
                 return false;
             }
         }

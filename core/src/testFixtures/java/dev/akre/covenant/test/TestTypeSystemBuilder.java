@@ -1,13 +1,13 @@
-package dev.akre.covenant.types;
+package dev.akre.covenant.test;
 
 import dev.akre.covenant.api.TypeSystem;
+import dev.akre.covenant.types.AbstractTypeSystemBuilder;
+import dev.akre.covenant.types.TypeEngine;
 
 import java.util.List;
 import java.util.Map;
 
-/**
- * Builds a TestTypeSystem, which includes fluent assertion capabilities.
- */
+/// Builds a [TestTypeSystem], which includes fluent assertion capabilities.
 public class TestTypeSystemBuilder extends AbstractTypeSystemBuilder<TestTypeSystemBuilder, TestTypeSystem> {
 
     public TestTypeSystemBuilder() {
