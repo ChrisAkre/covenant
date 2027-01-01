@@ -36,7 +36,7 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <m2e.apt.activation>jdt_apt</m2e.apt.activation>
         <maven.compiler.release>21</maven.compiler.release>
-        <jackson.version>3.1.1</jackson.version>
+        <jackson.version>3.1.7</jackson.version>
     </properties>
 
     <dependencyManagement>
